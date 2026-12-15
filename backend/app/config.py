@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     faiss_pq_m: int = 64
     faiss_pq_bits: int = 8
     redis_url: str | None = None
+    google_client_id: str | None = None
     max_faces_per_frame: int = 20
     min_match_margin: float = 0.05
     max_image_size_bytes: int = 5 * 1024 * 1024

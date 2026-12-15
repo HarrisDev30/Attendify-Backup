@@ -2,6 +2,8 @@ import client from "./client";
 import type {
   AdminRegisterRequest,
   AdminUserResponse,
+  GoogleAuthResponse,
+  GoogleCompleteProfileRequest,
   LoginRequest,
   RegisterAttendeeRequest,
   TokenResponse,
@@ -36,5 +38,23 @@ export async function register(
 
 export async function getMe(): Promise<UserProfileResponse> {
   const { data } = await client.get<UserProfileResponse>("/auth/me");
+  return data;
+}
+
+export async function googleAuth(
+  idToken: string,
+  institutionSlug?: string,
+): Promise<GoogleAuthResponse> {
+  const { data } = await client.post<GoogleAuthResponse>("/auth/google", {
+    id_token: idToken,
+    institution_slug: institutionSlug,
+  });
+  return data;
+}
+
+export async function completeGoogleProfile(
+  body: GoogleCompleteProfileRequest,
+): Promise<TokenResponse> {
+  const { data } = await client.post<TokenResponse>("/auth/google/complete-profile", body);
   return data;
 }

@@ -4,6 +4,7 @@ export interface InstitutionPublicResponse {
   code: string;
   logo_url: string | null;
   brand_color?: string | null;
+  allowed_domains?: string | null;
   is_active: boolean;
 }
 

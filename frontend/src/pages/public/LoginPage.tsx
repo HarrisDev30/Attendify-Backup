@@ -24,6 +24,7 @@ import { useGSAP } from "@gsap/react";
 import { useAuthStore } from "../../store/authStore";
 import { useFormSubmit } from "../../hooks";
 import { roleHome } from "../../utils/routes";
+import { GoogleSignInButton } from "../../components/GoogleSignInButton";
 import "./AuthPages.css";
 
 gsap.registerPlugin(useGSAP);
@@ -166,6 +167,8 @@ export default function LoginPage() {
               </Button>
             </Stack>
           </form>
+
+          <GoogleSignInButton mode="signin" />
 
           <Text ta="center" mt="xl" size="sm" c="dimmed">
             Don't have an account?{" "}

@@ -21,6 +21,28 @@ export interface TokenResponse {
   user?: UserProfileResponse;
 }
 
+export interface GoogleAuthResponse {
+  status: "authenticated" | "needs_onboarding";
+  access_token?: string | null;
+  token_type?: string;
+  user?: UserProfileResponse | null;
+  onboarding_token?: string | null;
+  email?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+  matched_institution_id?: string | null;
+  matched_institution_name?: string | null;
+  matched_institution_code?: string | null;
+}
+
+export interface GoogleCompleteProfileRequest {
+  onboarding_token: string;
+  first_name: string;
+  last_name: string;
+  identifier: string;
+  department_id: string;
+}
+
 export interface UserProfileResponse {
   id: string;
   email: string;

@@ -4,10 +4,10 @@ from app.config import settings
 from jose import JWTError, jwt
 
 
-def create_access_token(data: dict) -> str:
+def create_access_token(data: dict, expires_minutes: int | None = None) -> str:
     to_encode = data.copy()
     expire = datetime.now(UTC) + timedelta(
-        minutes=settings.jwt_expiration_minutes
+        minutes=expires_minutes if expires_minutes is not None else settings.jwt_expiration_minutes
     )
     to_encode.update({"exp": expire, "iat": datetime.now(UTC)})
     return jwt.encode(

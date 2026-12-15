@@ -10,6 +10,7 @@ interface AuthState {
   loading: boolean;
   error: string | null;
   login: (email: string, password: string, institutionSlug?: string) => Promise<void>;
+  setSession: (token: string, user: UserProfileResponse) => void;
   logout: () => void;
   restoreSession: () => Promise<void>;
   clearError: () => void;
@@ -34,6 +35,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ error: msg, loading: false });
       throw err;
     }
+  },
+
+  setSession: (token, user) => {
+    localStorage.setItem("token", token);
+    set({ token, user, loading: false, error: null });
   },
 
   logout: () => {

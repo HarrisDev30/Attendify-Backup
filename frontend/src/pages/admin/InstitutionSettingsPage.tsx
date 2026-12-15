@@ -30,6 +30,7 @@ interface InstitutionData {
   code: string;
   logo_url: string | null;
   brand_color: string | null;
+  allowed_domains?: string | null;
   is_active: boolean;
 }
 
@@ -41,6 +42,7 @@ export default function InstitutionSettingsPage() {
   const [code, setCode] = useState("");
   const [logoUrl, setLogoUrl] = useState("");
   const [brandColor, setBrandColor] = useState("#0070f3");
+  const [allowedDomains, setAllowedDomains] = useState("");
 
   useEffect(() => {
     loadInstitution();
@@ -53,6 +55,7 @@ export default function InstitutionSettingsPage() {
       setCode(res.data.code || "");
       setLogoUrl(res.data.logo_url || "");
       setBrandColor(res.data.brand_color || "#0070f3");
+      setAllowedDomains(res.data.allowed_domains || "");
     } catch {
       notifications.show({
         title: "Error Loading Settings",
@@ -71,6 +74,7 @@ export default function InstitutionSettingsPage() {
         code,
         logo_url: logoUrl,
         brand_color: brandColor,
+        allowed_domains: allowedDomains,
       });
       notifications.show({
         title: "Branding Updated",
@@ -154,6 +158,14 @@ export default function InstitutionSettingsPage() {
                     swatches={["#0070f3", "#7c3aed", "#10b981", "#ea580c", "#e11d48", "#0284c7", "#0d9488"]}
                     value={brandColor}
                     onChange={setBrandColor}
+                  />
+
+                  <TextInput
+                    label="Allowed Google Email Domains (Optional)"
+                    placeholder="e.g., cjc.edu.ph, student.cjc.edu.ph"
+                    description="Comma-separated domains allowed for Google Sign-In. Leave blank to allow any Google account (including @gmail.com)."
+                    value={allowedDomains}
+                    onChange={(e) => setAllowedDomains(e.currentTarget.value)}
                   />
 
                   <Group justify="flex-end" mt="md">
