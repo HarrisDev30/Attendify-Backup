@@ -624,6 +624,7 @@ async def list_all_campus_staff(
             "user_id": str(user.id),
             "name": f"{user.first_name or (att.first_name if att else '')} {user.last_name or (att.last_name if att else '')}".strip() or user.email,
             "email": user.email,
+            "user_is_active": getattr(user, "is_active", True),
             "org_role": role_str,
             "display_role": display_role,
             "is_student_marshal": is_student_marshal,

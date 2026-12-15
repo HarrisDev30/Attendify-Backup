@@ -77,6 +77,18 @@ export const addOrgStaff = async (
   await client.post(`/organizations/${orgId}/staff`, payload);
 };
 
+export const updateOrgStaffRole = async (
+  orgId: string,
+  userId: string,
+  orgRole: "admin" | "marshal"
+): Promise<{ message: string; org_role: string }> => {
+  const response = await client.patch<{ message: string; org_role: string }>(
+    `/organizations/${orgId}/staff/${userId}`,
+    { org_role: orgRole }
+  );
+  return response.data;
+};
+
 export const removeOrgStaff = async (
   orgId: string,
   userId: string

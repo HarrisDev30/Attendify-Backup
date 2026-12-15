@@ -7,6 +7,7 @@ import {
   TextInput,
   Select,
   Avatar,
+  Badge,
   Button,
   ActionIcon,
   Tooltip,
@@ -14,11 +15,17 @@ import {
   CopyButton,
   Pagination,
   Skeleton,
+  Modal,
+  Table,
+  ScrollArea,
 } from "@mantine/core";
+import { notifications } from "@mantine/notifications";
 import {
   IconSearch,
   IconShield,
+  IconShieldLock,
   IconUserCheck,
+  IconUserOff,
   IconSchool,
   IconId,
   IconPlus,
@@ -27,9 +34,18 @@ import {
   IconCopy,
   IconArrowUpRight,
   IconUsers,
+  IconArrowsExchange,
+  IconTrash,
 } from "@tabler/icons-react";
 import { useAuthStore } from "../../store/authStore";
 import client from "../../api/client";
+import { updateOrgStaffRole, removeOrgStaff } from "../../api/organizations";
+import {
+  setUserActiveStatus,
+  getSecurityAuditLogs,
+  type SecurityAuditLogEntry,
+} from "../../api/auth";
+import { getApiError } from "../../utils/error";
 import MarshalCreateModal from "../../components/forms/MarshalCreateModal";
 import "./AdminStaffDirectoryPage.css";
 
@@ -46,6 +62,7 @@ interface StaffMember {
   organization_name: string;
   organization_code: string;
   org_type: string;
+  user_is_active?: boolean;
 }
 
 type RoleFilterType = "all" | "admin" | "student_marshal" | "marshal";
@@ -71,6 +88,14 @@ export default function AdminStaffDirectoryPage() {
   const [filterOrg, setFilterOrg] = useState<string | null>("all");
   const [marshalOpened, setMarshalOpened] = useState(false);
   const [page, setPage] = useState(1);
+  const [busyRowKey, setBusyRowKey] = useState<string | null>(null);
+  const [auditOpened, setAuditOpened] = useState(false);
+  const [auditLogs, setAuditLogs] = useState<SecurityAuditLogEntry[]>([]);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditActionFilter, setAuditActionFilter] = useState<string>("all");
+
+  const isInstitutionAdmin =
+    user?.role === "admin" || user?.role === "super_admin";
 
   const loadStaff = async () => {
     setLoading(true);
@@ -87,6 +112,119 @@ export default function AdminStaffDirectoryPage() {
   useEffect(() => {
     loadStaff();
   }, []);
+
+  const loadAuditLogs = async (actionFilter = auditActionFilter) => {
+    setAuditLoading(true);
+    try {
+      const data = await getSecurityAuditLogs({
+        action: actionFilter !== "all" ? actionFilter : undefined,
+        limit: 100,
+      });
+      setAuditLogs(data);
+    } catch (err) {
+      notifications.show({
+        title: "Audit Logs Unavailable",
+        message: getApiError(err),
+        color: "orange",
+      });
+    } finally {
+      setAuditLoading(false);
+    }
+  };
+
+  const handleOpenAuditLogs = () => {
+    setAuditOpened(true);
+    loadAuditLogs(auditActionFilter);
+  };
+
+  const handleSwitchRole = async (staff: StaffMember) => {
+    const nextRole: "admin" | "marshal" =
+      staff.org_role === "admin" ? "marshal" : "admin";
+    setBusyRowKey(staff.id);
+    try {
+      await updateOrgStaffRole(staff.organization_id, staff.user_id, nextRole);
+      notifications.show({
+        title: "Role Updated",
+        message: `${staff.name} is now ${nextRole === "admin" ? "Unit Admin" : "Marshal"} in ${staff.organization_code}.`,
+        color: "teal",
+      });
+      await loadStaff();
+    } catch (err) {
+      notifications.show({
+        title: "Role Update Failed",
+        message: getApiError(err),
+        color: "orange",
+      });
+    } finally {
+      setBusyRowKey(null);
+    }
+  };
+
+  const handleRemoveStaff = async (staff: StaffMember) => {
+    if (
+      !window.confirm(
+        `Remove ${staff.name} from ${staff.organization_name} (${staff.organization_code})?`
+      )
+    ) {
+      return;
+    }
+    setBusyRowKey(staff.id);
+    try {
+      await removeOrgStaff(staff.organization_id, staff.user_id);
+      notifications.show({
+        title: "Staff Removed",
+        message: `${staff.name} has been removed from ${staff.organization_code}.`,
+        color: "teal",
+      });
+      await loadStaff();
+    } catch (err) {
+      notifications.show({
+        title: "Removal Failed",
+        message: getApiError(err),
+        color: "orange",
+      });
+    } finally {
+      setBusyRowKey(null);
+    }
+  };
+
+  const handleToggleUserActive = async (staff: StaffMember) => {
+    const currentlyActive = staff.user_is_active !== false;
+    if (currentlyActive && staff.user_id === user?.id) {
+      notifications.show({
+        title: "Action Blocked",
+        message: "You cannot deactivate your own active account.",
+        color: "orange",
+      });
+      return;
+    }
+    if (
+      currentlyActive &&
+      !window.confirm(
+        `Deactivate ${staff.name}'s account? All active sessions will be revoked immediately.`
+      )
+    ) {
+      return;
+    }
+    setBusyRowKey(staff.id);
+    try {
+      await setUserActiveStatus(staff.user_id, !currentlyActive);
+      notifications.show({
+        title: currentlyActive ? "Account Deactivated" : "Account Reactivated",
+        message: `${staff.name} is now ${currentlyActive ? "inactive" : "active"}.`,
+        color: "teal",
+      });
+      await loadStaff();
+    } catch (err) {
+      notifications.show({
+        title: "Status Update Failed",
+        message: getApiError(err),
+        color: "orange",
+      });
+    } finally {
+      setBusyRowKey(null);
+    }
+  };
 
   // Unique organizations list for filter dropdown
   const orgOptions = useMemo(() => {
@@ -198,6 +336,16 @@ export default function AdminStaffDirectoryPage() {
             >
               Assign Unit Admin
             </Button>
+            {isInstitutionAdmin && (
+              <Button
+                size="xs"
+                leftSection={<IconShieldLock size={15} />}
+                onClick={handleOpenAuditLogs}
+                className="staff-btn-secondary"
+              >
+                Audit Logs
+              </Button>
+            )}
             <Tooltip label="Refresh operators directory">
               <ActionIcon
                 variant="default"
@@ -430,7 +578,14 @@ export default function AdminStaffDirectoryPage() {
                             {getInitials(staff.name)}
                           </Avatar>
                           <div style={{ minWidth: 0 }}>
-                            <div className="staff-name">{staff.name}</div>
+                            <Group gap={6} wrap="nowrap">
+                              <div className="staff-name">{staff.name}</div>
+                              {staff.user_is_active === false && (
+                                <Badge size="xs" color="gray" variant="light">
+                                  Inactive
+                                </Badge>
+                              )}
+                            </Group>
                             <div className="staff-subtext">{staff.email}</div>
                           </div>
                         </div>
@@ -507,6 +662,75 @@ export default function AdminStaffDirectoryPage() {
                       {/* Actions */}
                       <td style={{ textAlign: "right" }}>
                         <Group gap={6} justify="flex-end" wrap="nowrap">
+                          <Tooltip
+                            label={
+                              staff.org_role === "admin"
+                                ? "Demote to Marshal"
+                                : "Promote to Unit Admin"
+                            }
+                          >
+                            <button
+                              type="button"
+                              className="operator-action-btn"
+                              disabled={busyRowKey === staff.id}
+                              onClick={() => handleSwitchRole(staff)}
+                              aria-label={`Switch role for ${staff.name}`}
+                            >
+                              <IconArrowsExchange size={13} />
+                            </button>
+                          </Tooltip>
+
+                          {isInstitutionAdmin && (
+                            <Tooltip
+                              label={
+                                staff.user_is_active === false
+                                  ? "Reactivate Account"
+                                  : "Deactivate Account"
+                              }
+                            >
+                              <button
+                                type="button"
+                                className="operator-action-btn"
+                                disabled={
+                                  busyRowKey === staff.id ||
+                                  (staff.user_is_active !== false &&
+                                    staff.user_id === user?.id)
+                                }
+                                onClick={() => handleToggleUserActive(staff)}
+                                aria-label={
+                                  staff.user_is_active === false
+                                    ? `Reactivate ${staff.name}`
+                                    : `Deactivate ${staff.name}`
+                                }
+                                style={{
+                                  color:
+                                    staff.user_is_active === false
+                                      ? "var(--mantine-color-teal-6)"
+                                      : "var(--mantine-color-orange-6)",
+                                }}
+                              >
+                                {staff.user_is_active === false ? (
+                                  <IconUserCheck size={13} />
+                                ) : (
+                                  <IconUserOff size={13} />
+                                )}
+                              </button>
+                            </Tooltip>
+                          )}
+
+                          <Tooltip label="Remove from Unit">
+                            <button
+                              type="button"
+                              className="operator-action-btn"
+                              disabled={busyRowKey === staff.id}
+                              onClick={() => handleRemoveStaff(staff)}
+                              aria-label={`Remove ${staff.name} from ${staff.organization_name}`}
+                              style={{ color: "var(--mantine-color-orange-7)" }}
+                            >
+                              <IconTrash size={13} />
+                            </button>
+                          </Tooltip>
+
                           <CopyButton value={staff.email}>
                             {({ copied, copy }) => (
                               <Tooltip label={copied ? "Email Copied!" : "Copy Email"}>
@@ -570,6 +794,100 @@ export default function AdminStaffDirectoryPage() {
           loadStaff();
         }}
       />
+
+      <Modal
+        opened={auditOpened}
+        onClose={() => setAuditOpened(false)}
+        title="Security Audit Logs"
+        size="xl"
+        radius="lg"
+      >
+        <Group justify="space-between" mb="md" wrap="wrap">
+          <Select
+            size="xs"
+            w={240}
+            value={auditActionFilter}
+            onChange={(val) => {
+              const next = val || "all";
+              setAuditActionFilter(next);
+              loadAuditLogs(next);
+            }}
+            data={[
+              { value: "all", label: "All Security Actions" },
+              { value: "staff.assigned", label: "Staff Assigned" },
+              { value: "staff.role_updated", label: "Staff Role Updated" },
+              { value: "staff.removed", label: "Staff Removed" },
+              { value: "user.deactivated", label: "User Deactivated" },
+              { value: "user.reactivated", label: "User Reactivated" },
+              { value: "auth.password_reset_completed", label: "Password Reset" },
+              { value: "auth.login", label: "Login" },
+            ]}
+          />
+          <Button
+            size="xs"
+            variant="light"
+            leftSection={<IconRefresh size={14} />}
+            loading={auditLoading}
+            onClick={() => loadAuditLogs(auditActionFilter)}
+          >
+            Refresh
+          </Button>
+        </Group>
+
+        <ScrollArea h={420}>
+          {auditLoading ? (
+            <Skeleton height={240} radius="md" />
+          ) : auditLogs.length === 0 ? (
+            <Text size="sm" c="dimmed" ta="center" py="xl">
+              No security audit events recorded for this filter yet.
+            </Text>
+          ) : (
+            <Table verticalSpacing="xs" fz="xs" highlightOnHover>
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Time</Table.Th>
+                  <Table.Th>Action</Table.Th>
+                  <Table.Th>Actor</Table.Th>
+                  <Table.Th>IP</Table.Th>
+                  <Table.Th>Details</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {auditLogs.map((log) => (
+                  <Table.Tr key={log.id}>
+                    <Table.Td style={{ whiteSpace: "nowrap" }}>
+                      {log.timestamp
+                        ? new Date(log.timestamp).toLocaleString()
+                        : "—"}
+                    </Table.Td>
+                    <Table.Td>
+                      <Badge size="xs" color="blue" variant="light">
+                        {log.action}
+                      </Badge>
+                    </Table.Td>
+                    <Table.Td>{log.actor_email || log.user_id || "System"}</Table.Td>
+                    <Table.Td style={{ fontFamily: "monospace" }}>
+                      {log.ip_address || "—"}
+                    </Table.Td>
+                    <Table.Td
+                      style={{
+                        maxWidth: 260,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                        fontFamily: "monospace",
+                      }}
+                      title={log.details ? JSON.stringify(log.details) : ""}
+                    >
+                      {log.details ? JSON.stringify(log.details) : "—"}
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          )}
+        </ScrollArea>
+      </Modal>
     </Container>
   );
 }

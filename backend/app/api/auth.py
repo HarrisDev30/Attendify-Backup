@@ -862,3 +862,47 @@ async def set_user_active_status(
         "is_active": target_user.is_active,
         "token_version": target_user.token_version,
     }
+
+
+@router.get("/audit-logs")
+async def list_security_audit_logs(
+    action: str | None = None,
+    limit: int = 50,
+    session: AsyncSession = Depends(get_session),
+    current_admin: User = Depends(require_admin),
+):
+    if current_admin.role not in (UserRole.admin, UserRole.super_admin):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only Campus Administrators or Super Admins can view security audit logs.",
+        )
+
+    from app.models.audit_log import AuditLog
+
+    safe_limit = max(1, min(limit, 200))
+    stmt = (
+        select(AuditLog, User)
+        .outerjoin(User, AuditLog.user_id == User.id)
+        .order_by(AuditLog.timestamp.desc())
+        .limit(safe_limit)
+    )
+    if current_admin.role != UserRole.super_admin and current_admin.institution_id:
+        stmt = stmt.where(AuditLog.institution_id == current_admin.institution_id)
+    if action:
+        stmt = stmt.where(AuditLog.action == action)
+
+    rows = (await session.execute(stmt)).all()
+    return [
+        {
+            "id": str(log.id),
+            "action": log.action,
+            "resource_type": log.resource_type,
+            "resource_id": log.resource_id,
+            "user_id": str(log.user_id) if log.user_id else None,
+            "actor_email": actor.email if actor else None,
+            "ip_address": log.ip_address,
+            "details": log.details,
+            "timestamp": log.timestamp.isoformat() if log.timestamp else None,
+        }
+        for log, actor in rows
+    ]
