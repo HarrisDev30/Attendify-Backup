@@ -410,7 +410,7 @@
 }
 
 .faceid-apple-btn-primary {
-  background: var(--brand-primary, #0070f3) !important;
+  background: #0070f3 !important;
   color: #ffffff !important;
 }
 
