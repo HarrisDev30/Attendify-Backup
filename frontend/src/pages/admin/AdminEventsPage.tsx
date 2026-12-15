@@ -184,10 +184,11 @@ export default function AdminEventsPage() {
           overflow: "hidden",
           cursor: "pointer",
           transition: "border-color 0.2s ease, box-shadow 0.2s ease",
-          borderColor: hoveredCard === event.id ? "var(--border-strong, #3a3a3a)" : undefined,
+          border: "1px solid var(--border-subtle, #e2e8f0)",
+          borderColor: hoveredCard === event.id ? "var(--border-strong, #cbd5e1)" : "var(--border-subtle, #e2e8f0)",
           boxShadow: hoveredCard === event.id
-            ? "0 4px 16px rgba(0,0,0,0.25)"
-            : undefined,
+            ? "0 6px 20px rgba(0, 0, 0, 0.08)"
+            : "var(--shadow-card, 0 1px 3px rgba(0, 0, 0, 0.04))",
         }}
       >
           <Box
@@ -292,15 +293,15 @@ export default function AdminEventsPage() {
             onMouseEnter={() => setHoveredCard("create")}
             onMouseLeave={() => setHoveredCard(null)}
             style={{
-              border: "1px dashed rgba(255,255,255,0.15)",
+              border: "1px dashed var(--border-strong, #cbd5e1)",
               cursor: "pointer",
               transition: "border-color 0.15s ease, background-color 0.15s ease",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               minHeight: 200,
-              borderColor: hoveredCard === "create" ? "rgba(255,255,255,0.35)" : undefined,
-              backgroundColor: hoveredCard === "create" ? "rgba(255,255,255,0.03)" : undefined,
+              borderColor: hoveredCard === "create" ? "var(--brand-primary, #0070f3)" : "var(--border-strong, #cbd5e1)",
+              backgroundColor: hoveredCard === "create" ? "var(--surface-2, rgba(0, 112, 243, 0.04))" : undefined,
             }}
             onClick={openCreate}
           >
