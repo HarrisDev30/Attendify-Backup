@@ -395,14 +395,19 @@ async def upload_my_embedding(
 
     embedding_bytes, det_score, _ = face_data[0]
 
-    # Enforce enrollment photo quality (reject dark, blurry, or occluded frames)
+    # Enforce balanced enrollment photo quality (reject pitch-black or severely blurred frames)
     import cv2
     import numpy as np
-    from app.anti_spoofing.config import DEFAULT_CONFIG
+    from app.anti_spoofing.config import AntiSpoofingConfig
     from app.anti_spoofing.quality import assess_face_quality
 
+    enroll_cfg = AntiSpoofingConfig(
+        min_brightness=20.0,
+        min_laplacian_var=18.0,
+        min_contrast_std=12.0,
+    )
     raw_img = cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_COLOR)
-    q_res = assess_face_quality(raw_img, primary_info.get("bbox"), DEFAULT_CONFIG)
+    q_res = assess_face_quality(raw_img, primary_info.get("bbox"), enroll_cfg)
     if not q_res.passed:
         raise HTTPException(
             status_code=400,

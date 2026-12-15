@@ -94,6 +94,7 @@ export default function RegistrationCamera({ onCapture, onBack, onDone, phases }
   const [cameraErrorMsg, setCameraErrorMsg] = useState<string | null>(null);
   const [currentPhaseIdx, setCurrentPhaseIdx] = useState(0);
   const [flash, setFlash] = useState(false);
+  const [lowLight, setLowLight] = useState(false);
   const [capturedThumbnails, setCapturedThumbnails] = useState<Record<string, string>>({});
   const [completedKeys, setCompletedKeys] = useState<string[]>([]);
   const [reticleSize, setReticleSize] = useState(340);
@@ -127,7 +128,9 @@ export default function RegistrationCamera({ onCapture, onBack, onDone, phases }
   const currentPhase = activePhases[currentPhaseIdx];
   const allDone = currentPhaseIdx >= activePhases.length;
 
-  const guidance = guidanceForOrientation(orientation, currentPhase?.key ?? "");
+  const guidance = lowLight
+    ? { hint: "Low light — face a brighter light source", state: "warn" as const, icon: "none" as const }
+    : guidanceForOrientation(orientation, currentPhase?.key ?? "");
   const isGoodPose = guidance.state === "ok";
 
   const grabFrame = useCallback((): string | null => {
@@ -151,13 +154,15 @@ export default function RegistrationCamera({ onCapture, onBack, onDone, phases }
     const ctx = sample.getContext("2d");
     if (!ctx) return false;
     ctx.drawImage(video, 0, 0, 64, 48);
-    const data = ctx.getImageData(0, 0, 64, 48).data;
+    // Sample only the center 50% (face area) so a dark room background doesn't trigger a false warning
+    const data = ctx.getImageData(16, 12, 32, 24).data;
     let sum = 0;
+    const pixels = 32 * 24;
     for (let i = 0; i < data.length; i += 4) {
       sum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
     }
-    const avgLuma = sum / (64 * 48);
-    return avgLuma < 32;
+    const centerLuma = sum / pixels;
+    return centerLuma < 26;
   }, []);
 
   const triggerCapture = useCallback(async (dataUrl: string, phaseKey: string) => {
@@ -215,8 +220,9 @@ export default function RegistrationCamera({ onCapture, onBack, onDone, phases }
           goodFramesRef.current = 0;
         } else if (isFrameTooDark()) {
           goodFramesRef.current = 0;
-          setOrientation((prev) => ({ ...prev, detected: false }));
+          setLowLight(true);
         } else {
+          setLowLight(false);
           const currentGuide = guidanceForOrientation(est, currentPhase?.key ?? "");
           if (currentGuide.state === "ok") {
             goodFramesRef.current += 1;
