@@ -24,10 +24,12 @@ import {
 } from "@tabler/icons-react";
 import { pairDevice } from "../../api/devices";
 import type { DevicePairResponse } from "../../api/devices";
+import { useAuthStore } from "../../store/authStore";
 import "./ScannerPairingPage.css";
 
 export default function ScannerPairingPage() {
   const navigate = useNavigate();
+  const user = useAuthStore((s) => s.user);
   const [code, setCode] = useState("");
   const [deviceName, setDeviceName] = useState("");
   const [deviceType, setDeviceType] = useState<string>("workstation_laptop");
@@ -150,7 +152,13 @@ export default function ScannerPairingPage() {
                   size="md"
                   color="teal"
                   rightSection={<IconArrowRight size={18} />}
-                  onClick={() => navigate("/marshal/events")}
+                  onClick={() => {
+                    const isAdminRole =
+                      user?.role === "admin" ||
+                      user?.role === "org_admin" ||
+                      user?.role === "super_admin";
+                    navigate(isAdminRole ? "/admin/events" : "/marshal/events");
+                  }}
                 >
                   Go to Active Events
                 </Button>

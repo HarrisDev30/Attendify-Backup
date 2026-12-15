@@ -23,8 +23,10 @@ export function DualPortalModeSwitcher() {
   const inMarshalMode = location.pathname.startsWith("/marshal") || location.pathname.startsWith("/scanner");
 
   const handleToggle = () => {
+    const isAdminRole =
+      user.role === "admin" || user.role === "org_admin" || user.role === "super_admin";
     if (inMarshalMode) {
-      navigate("/student/dashboard");
+      navigate(isAdminRole ? "/admin/dashboard" : "/student/dashboard");
     } else {
       navigate("/marshal/dashboard");
     }
