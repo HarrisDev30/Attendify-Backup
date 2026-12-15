@@ -233,21 +233,22 @@ function EventFormModal({
             />
 
             {/* Target Audience Scope */}
-            <Paper p="md" radius="md" withBorder style={{ background: "rgba(255,255,255,0.02)" }}>
-              <Text size="sm" fw={600} mb="xs">
+            <Paper p="md" radius="md" withBorder style={{ background: "var(--surface-0, #f8fafc)" }}>
+              <Text size="sm" fw={600} mb="sm">
                 Target Audience & Event Scope
               </Text>
               <Radio.Group
                 value={targetScope}
                 onChange={setTargetScope}
               >
-                <Stack gap="xs">
+                <Stack gap="sm">
                   <Radio
                     value="department_only"
+                    styles={{ body: { alignItems: "center" }, label: { paddingLeft: 10 } }}
                     label={
-                      <Group gap="xs">
-                        <IconBuilding size={16} />
-                        <Text size="sm">
+                      <Group gap={8} align="center" wrap="nowrap">
+                        <IconBuilding size={16} style={{ flexShrink: 0 }} />
+                        <Text size="sm" lh={1.3}>
                           {selectedOrg?.code
                             ? `Host Unit Only (Restricted to ${selectedOrg.code})`
                             : "Host Unit Only (Restricted to Home College)"}
@@ -257,19 +258,21 @@ function EventFormModal({
                   />
                   <Radio
                     value="selected_departments"
+                    styles={{ body: { alignItems: "center" }, label: { paddingLeft: 10 } }}
                     label={
-                      <Group gap="xs">
-                        <IconUsers size={16} />
-                        <Text size="sm">Co-Hosted / Multi-Department (Select Specific Colleges)</Text>
+                      <Group gap={8} align="center" wrap="nowrap">
+                        <IconUsers size={16} style={{ flexShrink: 0 }} />
+                        <Text size="sm" lh={1.3}>Co-Hosted / Multi-Department (Select Specific Colleges)</Text>
                       </Group>
                     }
                   />
                   <Radio
                     value="all"
+                    styles={{ body: { alignItems: "center" }, label: { paddingLeft: 10 } }}
                     label={
-                      <Group gap="xs">
-                        <IconGlobe size={16} />
-                        <Text size="sm">University-Wide (Open to All Students)</Text>
+                      <Group gap={8} align="center" wrap="nowrap">
+                        <IconGlobe size={16} style={{ flexShrink: 0 }} />
+                        <Text size="sm" lh={1.3}>University-Wide (Open to All Students)</Text>
                       </Group>
                     }
                   />

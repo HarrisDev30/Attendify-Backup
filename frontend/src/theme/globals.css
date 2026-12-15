@@ -587,3 +587,19 @@ html, body {
   background-color: var(--surface-2, #f1f5f9) !important;
   color: var(--text-primary, #0f172a) !important;
 }
+
+/* ─── Mantine MultiSelect / Pill Light/Dark Theme Fix ─── */
+.mantine-Pill-root {
+  background-color: var(--surface-2, #e2e8f0) !important;
+  color: var(--text-primary, #0f172a) !important;
+  border: 1px solid var(--border-subtle, #cbd5e1) !important;
+}
+
+.mantine-Pill-remove {
+  color: var(--text-secondary, #64748b) !important;
+}
+
+.mantine-Pill-remove:hover {
+  background-color: var(--border-subtle, #cbd5e1) !important;
+  color: var(--text-primary, #0f172a) !important;
+}
