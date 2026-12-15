@@ -27,6 +27,7 @@ from app.models.event import Event
 from app.models.institution import Institution
 from app.models.scanner_device import ScannerDevice
 from app.models.user import User, UserRole
+from app.services.cache import cache_delete, cache_get, cache_set
 from app.services.faiss_index import get_active_indices_telemetry
 from app.utils.security import hash_password
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -144,11 +145,19 @@ async def _get_or_create_settings(db: AsyncSession) -> SystemSettings:
     return settings
 
 
+_SYSTEM_STATUS_CACHE_KEY = "public:system_status"
+_SYSTEM_STATUS_TTL_SECONDS = 30
+
+
 # Public System Status
 @router.get("/public/system-status")
 async def get_public_system_status(db: AsyncSession = Depends(get_session)):
+    cached = await cache_get(_SYSTEM_STATUS_CACHE_KEY)
+    if cached is not None:
+        return cached
+
     settings = await _get_or_create_settings(db)
-    return {
+    payload = {
         "maintenance_mode": settings.maintenance_mode,
         "announcement": settings.announcement,
         "target_campus": settings.target_campus,
@@ -156,6 +165,8 @@ async def get_public_system_status(db: AsyncSession = Depends(get_session)):
         "version": "2.0.0",
         "updated_at": settings.updated_at.isoformat() if settings.updated_at else datetime.now(UTC).isoformat(),
     }
+    await cache_set(_SYSTEM_STATUS_CACHE_KEY, payload, ttl_seconds=_SYSTEM_STATUS_TTL_SECONDS)
+    return payload
 
 
 # Super Admin Endpoints
@@ -177,6 +188,7 @@ async def update_super_admin_system_status(
     settings.updated_at = datetime.now(UTC)
     await db.commit()
     await db.refresh(settings)
+    await cache_delete(_SYSTEM_STATUS_CACHE_KEY)
     return {
         "maintenance_mode": settings.maintenance_mode,
         "announcement": settings.announcement,
@@ -197,6 +209,7 @@ async def clear_super_admin_system_status(db: AsyncSession = Depends(get_session
     settings.updated_at = datetime.now(UTC)
     await db.commit()
     await db.refresh(settings)
+    await cache_delete(_SYSTEM_STATUS_CACHE_KEY)
     return {
         "maintenance_mode": settings.maintenance_mode,
         "announcement": settings.announcement,

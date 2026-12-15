@@ -5,6 +5,7 @@ from app.database import get_session
 from app.middleware.auth import get_current_user, require_super_admin
 from app.models.institution import Institution
 from app.models.user import User, UserRole
+from app.services.cache import cache_delete_prefix, cache_get, cache_set
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -45,12 +46,20 @@ class InstitutionUpdateRequest(BaseModel):
     is_active: bool | None = None
 
 
+_INSTITUTIONS_TTL_SECONDS = 120
+
+
 # Endpoints
 @router.get("", response_model=list[InstitutionPublicResponse])
 async def list_institutions(
     active_only: bool = Query(True),
     db: AsyncSession = Depends(get_session),
 ):
+    cache_key = f"institutions:list:{active_only}"
+    cached = await cache_get(cache_key)
+    if cached is not None:
+        return cached
+
     query = select(Institution).order_by(Institution.name.asc())
     if active_only:
         query = query.where(Institution.is_active.is_(True))
@@ -58,7 +67,7 @@ async def list_institutions(
     result = await db.execute(query)
     institutions = result.scalars().all()
 
-    return [
+    items = [
         InstitutionPublicResponse(
             id=str(inst.id),
             name=inst.name,
@@ -66,9 +75,11 @@ async def list_institutions(
             logo_url=inst.logo_url,
             brand_color=getattr(inst, "brand_color", None) or "#0070f3",
             is_active=inst.is_active,
-        )
+        ).model_dump()
         for inst in institutions
     ]
+    await cache_set(cache_key, items, ttl_seconds=_INSTITUTIONS_TTL_SECONDS)
+    return items
 
 
 @router.get("/by-slug/{slug}", response_model=InstitutionPublicResponse)
@@ -77,6 +88,11 @@ async def get_institution_by_slug(
     db: AsyncSession = Depends(get_session),
 ):
     clean_slug = slug.strip().lower()
+    cache_key = f"institutions:slug:{clean_slug}"
+    cached = await cache_get(cache_key)
+    if cached is not None:
+        return cached
+
     result = await db.execute(
         select(Institution).where(Institution.code == clean_slug)
     )
@@ -87,14 +103,16 @@ async def get_institution_by_slug(
             detail=f"Institution with code '{slug}' not found",
         )
 
-    return InstitutionPublicResponse(
+    item = InstitutionPublicResponse(
         id=str(inst.id),
         name=inst.name,
         code=inst.code,
         logo_url=inst.logo_url,
         brand_color=getattr(inst, "brand_color", None) or "#0070f3",
         is_active=inst.is_active,
-    )
+    ).model_dump()
+    await cache_set(cache_key, item, ttl_seconds=_INSTITUTIONS_TTL_SECONDS)
+    return item
 
 
 @router.get("/my-institution", response_model=InstitutionDetailResponse)
@@ -156,6 +174,7 @@ async def update_my_institution(
 
     await db.commit()
     await db.refresh(inst)
+    await cache_delete_prefix("institutions:")
 
     return InstitutionDetailResponse(
         id=str(inst.id),
@@ -218,6 +237,7 @@ async def create_institution(
     db.add(inst)
     await db.commit()
     await db.refresh(inst)
+    await cache_delete_prefix("institutions:")
 
     return InstitutionDetailResponse(
         id=str(inst.id),
