@@ -115,7 +115,7 @@ export default function ScannerPairingPage() {
   };
 
   return (
-    <div className="pairing-page-root">
+    <div className="pairing-page-root" data-theme="light">
       <div className="pairing-bg-glow" />
 
       <div className="pairing-container">
@@ -244,7 +244,13 @@ export default function ScannerPairingPage() {
                       <IconCamera size={14} /> Camera Hardware Status: {cameraActive ? "Connected" : "Standby"}
                     </Text>
                     <div className="pairing-camera-preview">
-                      <video ref={videoRef} playsInline muted autoPlay />
+                      <video
+                        ref={videoRef}
+                        playsInline
+                        muted
+                        autoPlay
+                        style={{ display: cameraActive ? "block" : "none" }}
+                      />
                       {!cameraActive && (
                         <Text size="xs" c="dimmed" ta="center">
                           Webcam initializing...
