@@ -30,6 +30,7 @@ import { getInstitutionBySlug } from "../../api/institutions";
 import { useAuthStore } from "../../store/authStore";
 import { roleHome } from "../../utils/routes";
 import type { InstitutionPublicResponse } from "../../types/institution";
+import { GoogleSignInButton } from "../../components/GoogleSignInButton";
 import "./CampusPortalPage.css";
 
 gsap.registerPlugin(useGSAP);
@@ -388,6 +389,8 @@ export default function CampusPortalPage() {
               </Button>
             </Stack>
           </form>
+
+          <GoogleSignInButton institutionSlug={slug} mode="signin" />
 
           <div className="campus-clean-divider">
             <span />
