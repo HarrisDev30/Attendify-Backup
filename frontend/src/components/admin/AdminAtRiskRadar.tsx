@@ -92,30 +92,30 @@ export const AdminAtRiskRadar: React.FC<AdminAtRiskRadarProps> = ({
       <div className="admin-card-header">
         <div className="admin-card-title-group">
           <Group gap="xs" align="center">
-            <span className="admin-card-icon-badge" style={{ color: "#ef4444" }}>
+            <span className="admin-card-icon-badge" style={{ color: "#d97706", background: "rgba(245, 158, 11, 0.12)" }}>
               <IconAlertTriangle size={16} />
             </span>
             <Text className="admin-card-heading">At-Risk Early Warning Radar</Text>
           </Group>
           <Text className="admin-card-subheading">
-            Students falling below 50% threshold subject to exam lockout
+            Students falling below 50% attendance threshold
           </Text>
         </div>
 
         <Group gap="xs">
-          <Badge variant="light" color={displayStudents.length > 0 ? "red" : "teal"} size="sm">
+          <Badge variant="light" color={displayStudents.length > 0 ? "orange" : "teal"} size="sm">
             {displayStudents.length} Monitored
           </Badge>
           {displayStudents.length > 0 && (
             <Button
               size="compact-xs"
               variant="light"
-              color="red"
+              color="blue"
               leftSection={<IconBellRinging size={12} />}
               loading={dispatchingId === "all"}
               onClick={handleDispatchAll}
             >
-              Dispatch All
+              Notify All
             </Button>
           )}
         </Group>
@@ -140,14 +140,14 @@ export const AdminAtRiskRadar: React.FC<AdminAtRiskRadarProps> = ({
                 <Table.Tr key={student.id}>
                   <Table.Td>
                     <Group gap="xs" wrap="nowrap">
-                      <Avatar size="sm" radius="xl" color="red">
+                      <Avatar size="sm" radius="xl" color="blue" variant="light">
                         {student.name.charAt(0)}
                       </Avatar>
                       <div>
                         <Text fz="0.8125rem" fw={600} c="var(--text-primary)" lh={1.2}>
                           {student.name}
                         </Text>
-                        <Text fz="0.6875rem" c="dimmed" style={{ fontVariantNumeric: "tabular-nums" }}>
+                        <Text fz="0.6875rem" c="var(--text-muted)" style={{ fontVariantNumeric: "tabular-nums" }}>
                           {student.identifier}
                         </Text>
                       </div>
@@ -161,23 +161,23 @@ export const AdminAtRiskRadar: React.FC<AdminAtRiskRadarProps> = ({
                   </Table.Td>
 
                   <Table.Td style={{ textAlign: "center" }}>
-                    <Badge size="xs" color="red" variant="light" style={{ fontVariantNumeric: "tabular-nums" }}>
+                    <Badge size="xs" color="orange" variant="light" style={{ fontVariantNumeric: "tabular-nums" }}>
                       {student.attendanceRate}% ({student.attendedSessions}/{student.totalRequired})
                     </Badge>
                   </Table.Td>
 
                   <Table.Td style={{ textAlign: "center" }}>
-                    <Text fz="0.75rem" c="dimmed" style={{ fontVariantNumeric: "tabular-nums" }}>
+                    <Text fz="0.75rem" c="var(--text-muted)" style={{ fontVariantNumeric: "tabular-nums" }}>
                       {student.daysInactive} days ago
                     </Text>
                   </Table.Td>
 
                   <Table.Td style={{ textAlign: "right" }}>
-                    <Tooltip label={isDispatched ? "Warning Sent" : "Send Personalized Quota Warning"} position="top">
+                    <Tooltip label={isDispatched ? "Warning Sent" : "Send Attendance Reminder"} position="top">
                       <Button
                         size="compact-xs"
                         variant={isDispatched ? "light" : "subtle"}
-                        color={isDispatched ? "teal" : "red"}
+                        color={isDispatched ? "teal" : "blue"}
                         leftSection={isDispatched ? <IconCheck size={12} /> : <IconMailForward size={12} />}
                         loading={dispatchingId === student.id}
                         disabled={isDispatched}
@@ -195,14 +195,14 @@ export const AdminAtRiskRadar: React.FC<AdminAtRiskRadarProps> = ({
       </div>
 
       <div className="admin-card-footer" style={{ marginTop: "10px", paddingTop: "8px" }}>
-        <Text fz="0.75rem" c="dimmed">
-          Proactive notifications prompt students with remaining makeup sessions before Dean lockouts.
+        <Text fz="0.75rem" c="var(--text-muted)">
+          Proactive notifications prompt students with remaining makeup sessions before clearance lockouts.
         </Text>
         <Button
           variant="subtle"
           size="xs"
           rightSection={<IconArrowRight size={12} />}
-          onClick={() => navigate("/admin/students")}
+          onClick={() => navigate("/admin/attendees")}
         >
           View Full Roster
         </Button>

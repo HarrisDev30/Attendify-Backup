@@ -566,3 +566,18 @@ html, body {
 }
 
 
+
+
+/* ─── Modal & Popup Close Button Hover Fix ─── */
+.mantine-CloseButton-root,
+.mantine-Modal-close {
+  color: var(--text-secondary, #64748b) !important;
+  background-color: transparent !important;
+  border-radius: 8px !important;
+}
+
+.mantine-CloseButton-root:hover,
+.mantine-Modal-close:hover {
+  background-color: var(--surface-2, #f1f5f9) !important;
+  color: var(--text-primary, #0f172a) !important;
+}

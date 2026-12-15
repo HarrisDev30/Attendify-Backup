@@ -452,8 +452,17 @@
   width: 100%;
 }
 
-.at-risk-table tr {
+.at-risk-table tbody tr {
   border-bottom: 1px solid var(--border-subtle);
+  transition: background-color 150ms ease;
+}
+
+.at-risk-table tbody tr:hover {
+  background-color: var(--surface-2, rgba(15, 23, 42, 0.04)) !important;
+}
+
+.at-risk-table tbody tr:hover td {
+  color: var(--text-primary) !important;
 }
 
 /* Helper Text Classes */
