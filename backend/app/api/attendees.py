@@ -395,23 +395,34 @@ async def upload_my_embedding(
 
     embedding_bytes, det_score, _ = face_data[0]
 
-    # Enforce balanced enrollment photo quality (reject pitch-black or severely blurred frames)
+    # Enforce guided enrollment photo quality (reject dark, shadowed, or blurry frames)
     import cv2
     import numpy as np
     from app.anti_spoofing.config import AntiSpoofingConfig
     from app.anti_spoofing.quality import assess_face_quality
 
     enroll_cfg = AntiSpoofingConfig(
-        min_brightness=20.0,
-        min_laplacian_var=18.0,
-        min_contrast_std=12.0,
+        min_brightness=38.0,
+        min_laplacian_var=24.0,
+        min_contrast_std=16.0,
     )
     raw_img = cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_COLOR)
     q_res = assess_face_quality(raw_img, primary_info.get("bbox"), enroll_cfg)
     if not q_res.passed:
         raise HTTPException(
             status_code=400,
-            detail=f"Photo quality check failed ({q_res.reason}). Please ensure good lighting and hold steady.",
+            detail=f"Photo quality check failed ({q_res.reason}). Please ensure even, bright lighting and hold steady.",
+        )
+
+    rx1, ry1, rx2, ry2 = q_res.roi_bbox
+    face_gray = cv2.cvtColor(raw_img[ry1:ry2, rx1:rx2], cv2.COLOR_BGR2GRAY)
+    mid_x = max(1, face_gray.shape[1] // 2)
+    left_mean = float(face_gray[:, :mid_x].mean())
+    right_mean = float(face_gray[:, mid_x:].mean())
+    if min(left_mean, right_mean) < 28.0 or abs(left_mean - right_mean) > 50.0:
+        raise HTTPException(
+            status_code=400,
+            detail="Lighting is too uneven (one side of your face is in shadow). Please face a brighter light source.",
         )
 
     emb = await registration_service.save_embedding(

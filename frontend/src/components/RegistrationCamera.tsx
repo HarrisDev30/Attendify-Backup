@@ -94,7 +94,7 @@ export default function RegistrationCamera({ onCapture, onBack, onDone, phases }
   const [cameraErrorMsg, setCameraErrorMsg] = useState<string | null>(null);
   const [currentPhaseIdx, setCurrentPhaseIdx] = useState(0);
   const [flash, setFlash] = useState(false);
-  const [lowLight, setLowLight] = useState(false);
+  const [lightingIssue, setLightingIssue] = useState<"low" | "uneven" | null>(null);
   const [capturedThumbnails, setCapturedThumbnails] = useState<Record<string, string>>({});
   const [completedKeys, setCompletedKeys] = useState<string[]>([]);
   const [reticleSize, setReticleSize] = useState(340);
@@ -128,9 +128,11 @@ export default function RegistrationCamera({ onCapture, onBack, onDone, phases }
   const currentPhase = activePhases[currentPhaseIdx];
   const allDone = currentPhaseIdx >= activePhases.length;
 
-  const guidance = lowLight
-    ? { hint: "Low light — face a brighter light source", state: "warn" as const, icon: "none" as const }
-    : guidanceForOrientation(orientation, currentPhase?.key ?? "");
+  const guidance = lightingIssue === "low"
+    ? { hint: "Low light — move to a brighter area", state: "warn" as const, icon: "none" as const }
+    : lightingIssue === "uneven"
+      ? { hint: "Uneven lighting — face a light source evenly", state: "warn" as const, icon: "none" as const }
+      : guidanceForOrientation(orientation, currentPhase?.key ?? "");
   const isGoodPose = guidance.state === "ok";
 
   const grabFrame = useCallback((): string | null => {
@@ -145,24 +147,34 @@ export default function RegistrationCamera({ onCapture, onBack, onDone, phases }
     return canvas.toDataURL("image/jpeg", 0.92);
   }, []);
 
-  const isFrameTooDark = useCallback((): boolean => {
+  const checkLighting = useCallback((): "low" | "uneven" | null => {
     const video = videoRef.current;
-    if (!video || !video.videoWidth) return false;
+    if (!video || !video.videoWidth) return null;
     const sample = document.createElement("canvas");
     sample.width = 64;
     sample.height = 48;
     const ctx = sample.getContext("2d");
-    if (!ctx) return false;
+    if (!ctx) return null;
     ctx.drawImage(video, 0, 0, 64, 48);
-    // Sample only the center 50% (face area) so a dark room background doesn't trigger a false warning
+    // Sample only the center 50% (face area) and check left vs right halves for shadows
     const data = ctx.getImageData(16, 12, 32, 24).data;
-    let sum = 0;
-    const pixels = 32 * 24;
-    for (let i = 0; i < data.length; i += 4) {
-      sum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    let leftSum = 0;
+    let rightSum = 0;
+    const halfPixels = 16 * 24;
+    for (let y = 0; y < 24; y++) {
+      for (let x = 0; x < 32; x++) {
+        const idx = (y * 32 + x) * 4;
+        const luma = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+        if (x < 16) leftSum += luma;
+        else rightSum += luma;
+      }
     }
-    const centerLuma = sum / pixels;
-    return centerLuma < 26;
+    const leftLuma = leftSum / halfPixels;
+    const rightLuma = rightSum / halfPixels;
+    const centerLuma = (leftLuma + rightLuma) * 0.5;
+    if (centerLuma < 42) return "low";
+    if (Math.min(leftLuma, rightLuma) < 30 || Math.abs(leftLuma - rightLuma) > 45) return "uneven";
+    return null;
   }, []);
 
   const triggerCapture = useCallback(async (dataUrl: string, phaseKey: string) => {
@@ -218,23 +230,26 @@ export default function RegistrationCamera({ onCapture, onBack, onDone, phases }
 
         if (timestamp < phaseCooldownUntilRef.current) {
           goodFramesRef.current = 0;
-        } else if (isFrameTooDark()) {
-          goodFramesRef.current = 0;
-          setLowLight(true);
         } else {
-          setLowLight(false);
-          const currentGuide = guidanceForOrientation(est, currentPhase?.key ?? "");
-          if (currentGuide.state === "ok") {
-            goodFramesRef.current += 1;
-            // Capture snappily after holding steady for 8 frames (~130-250ms)
-            if (goodFramesRef.current >= 8 && !uploadingRef.current) {
-              const frame = grabFrame();
-              if (frame) {
-                triggerCapture(frame, currentPhase.key);
-              }
-            }
-          } else {
+          const lightProblem = checkLighting();
+          if (lightProblem) {
             goodFramesRef.current = 0;
+            setLightingIssue(lightProblem);
+          } else {
+            setLightingIssue(null);
+            const currentGuide = guidanceForOrientation(est, currentPhase?.key ?? "");
+            if (currentGuide.state === "ok") {
+              goodFramesRef.current += 1;
+              // Capture snappily after holding steady for 8 frames (~130-250ms)
+              if (goodFramesRef.current >= 8 && !uploadingRef.current) {
+                const frame = grabFrame();
+                if (frame) {
+                  triggerCapture(frame, currentPhase.key);
+                }
+              }
+            } else {
+              goodFramesRef.current = 0;
+            }
           }
         }
       }
@@ -250,7 +265,7 @@ export default function RegistrationCamera({ onCapture, onBack, onDone, phases }
       isRunning = false;
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     };
-  }, [cameraReady, allDone, currentPhase, grabFrame, isFrameTooDark, triggerCapture]);
+  }, [cameraReady, allDone, currentPhase, grabFrame, checkLighting, triggerCapture]);
 
   const handleRetakeAngle = (index: number) => {
     setCurrentPhaseIdx(index);
