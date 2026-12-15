@@ -36,12 +36,12 @@ function poseMatchesAngle(orientation: FaceOrientation, angle: string): boolean 
   const absYaw = Math.abs(yaw);
   const pitch = orientation.pitch;
   switch (angle) {
-    case "frontal": return absYaw <= 12 && Math.abs(pitch) <= 14;
-    case "left": return yaw >= 10 && absYaw <= 35;
-    case "right": return yaw <= -10 && absYaw <= 35;
-    case "tilt_up": return pitch >= 5 && pitch <= 25;
-    case "tilt_down": return pitch <= -4 && pitch >= -25;
-    case "random": return absYaw <= 20 && Math.abs(pitch) <= 20;
+    case "frontal": return absYaw <= 10 && Math.abs(pitch) <= 10;
+    case "left": return yaw >= 12 && absYaw <= 35;
+    case "right": return yaw <= -12 && absYaw <= 35;
+    case "tilt_up": return pitch >= 6 && pitch <= 25;
+    case "tilt_down": return pitch <= -6 && pitch >= -25;
+    case "random": return absYaw <= 10 && Math.abs(pitch) <= 10;
     default: return false;
   }
 }
@@ -72,7 +72,7 @@ function guidanceForOrientation(orientation: FaceOrientation, phaseKey: string):
       case "tilt_up": return { hint: "Lift your chin slightly", state: "warn", icon: "up" };
       case "tilt_down": return { hint: "Lower your chin slightly", state: "warn", icon: "down" };
       case "frontal": return { hint: "Look straight at the camera", state: "warn", icon: "none" };
-      default: return { hint: "Look naturally toward the camera", state: "warn", icon: "none" };
+      default: return { hint: "Return straight ahead and relax", state: "warn", icon: "none" };
     }
   }
   return { hint: "Perfect! Hold still...", state: "ok", icon: "check" };
@@ -192,7 +192,7 @@ export default function RegistrationCamera({ onCapture, onBack, onDone, phases }
     } finally {
       uploadingRef.current = false;
       goodFramesRef.current = 0;
-      phaseCooldownUntilRef.current = performance.now() + 650;
+      phaseCooldownUntilRef.current = performance.now() + 1000;
       setCurrentPhaseIdx((prev) => prev + 1);
     }
   }, [onCapture]);
