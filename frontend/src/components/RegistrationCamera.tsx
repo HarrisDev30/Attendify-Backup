@@ -17,11 +17,11 @@ import "./RegistrationCamera.css";
 
 const PHASES = [
   { key: "frontal", label: "Straight Ahead", instruction: "Look directly into the circle" },
-  { key: "left", label: "Turn Left", instruction: "Slowly rotate your head to your left" },
-  { key: "right", label: "Turn Right", instruction: "Slowly rotate your head to your right" },
-  { key: "tilt_up", label: "Tilt Up", instruction: "Gently tilt your chin upward" },
-  { key: "tilt_down", label: "Tilt Down", instruction: "Gently tilt your chin downward" },
-  { key: "random", label: "Natural Expression", instruction: "Relax with a comfortable natural expression" },
+  { key: "left", label: "Slight Left", instruction: "Turn your head slightly to the left" },
+  { key: "right", label: "Slight Right", instruction: "Turn your head slightly to the right" },
+  { key: "tilt_up", label: "Slight Up", instruction: "Gently lift your chin slightly" },
+  { key: "tilt_down", label: "Slight Down", instruction: "Gently lower your chin slightly" },
+  { key: "random", label: "Natural Expression", instruction: "Relax with a natural expression" },
 ];
 
 interface Props {
@@ -36,12 +36,12 @@ function poseMatchesAngle(orientation: FaceOrientation, angle: string): boolean 
   const absYaw = Math.abs(yaw);
   const pitch = orientation.pitch;
   switch (angle) {
-    case "frontal": return absYaw <= 12 && Math.abs(pitch) <= 12;
-    case "left": return yaw > 14 && absYaw <= 55;
-    case "right": return yaw < -14 && absYaw <= 55;
-    case "tilt_up": return pitch > 8;
-    case "tilt_down": return pitch < -8;
-    case "random": return true;
+    case "frontal": return absYaw <= 12 && Math.abs(pitch) <= 14;
+    case "left": return yaw >= 10 && absYaw <= 35;
+    case "right": return yaw <= -10 && absYaw <= 35;
+    case "tilt_up": return pitch >= 5 && pitch <= 25;
+    case "tilt_down": return pitch <= -4 && pitch >= -25;
+    case "random": return absYaw <= 20 && Math.abs(pitch) <= 20;
     default: return false;
   }
 }
@@ -67,12 +67,12 @@ function guidanceForOrientation(orientation: FaceOrientation, phaseKey: string):
 
   if (!poseMatchesAngle(orientation, phaseKey)) {
     switch (phaseKey) {
-      case "left": return { hint: "Turn your head slowly to the left", state: "warn", icon: "left" };
-      case "right": return { hint: "Turn your head slowly to the right", state: "warn", icon: "right" };
-      case "tilt_up": return { hint: "Tilt your chin upward", state: "warn", icon: "up" };
-      case "tilt_down": return { hint: "Tilt your chin downward", state: "warn", icon: "down" };
+      case "left": return { hint: "Turn your head slightly to the left", state: "warn", icon: "left" };
+      case "right": return { hint: "Turn your head slightly to the right", state: "warn", icon: "right" };
+      case "tilt_up": return { hint: "Lift your chin slightly", state: "warn", icon: "up" };
+      case "tilt_down": return { hint: "Lower your chin slightly", state: "warn", icon: "down" };
       case "frontal": return { hint: "Look straight at the camera", state: "warn", icon: "none" };
-      default: return { hint: "Hold steady...", state: "warn", icon: "none" };
+      default: return { hint: "Look naturally toward the camera", state: "warn", icon: "none" };
     }
   }
   return { hint: "Perfect! Hold still...", state: "ok", icon: "check" };
