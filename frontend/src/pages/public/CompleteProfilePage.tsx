@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Alert,
   Badge,
@@ -11,7 +11,7 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
-import { IconAlertCircle, IconArrowRight, IconCheck, IconId, IconSchool } from "@tabler/icons-react";
+import { IconAlertCircle, IconArrowLeft, IconArrowRight, IconCheck, IconId, IconScan, IconSchool } from "@tabler/icons-react";
 import { completeGoogleProfile } from "../../api/auth";
 import { getDepartments } from "../../api/departments";
 import { getInstitutions } from "../../api/institutions";
@@ -95,8 +95,25 @@ export default function CompleteProfilePage() {
   };
 
   return (
-    <div className="auth-shell">
-      <main className="auth-main">
+    <div className="auth-page-container" data-theme="light">
+      <header className="auth-top-nav">
+        <div className="auth-nav-inner">
+          <Link to="/" className="landing-brand">
+            <div className="brand-logo-mark">
+              <IconScan size={20} color="#ffffff" stroke={2.5} />
+            </div>
+            <span className="brand-title">Attendify</span>
+            <span className="brand-version-badge">v2.0</span>
+          </Link>
+
+          <Link to="/login" className="auth-nav-back-btn">
+            <IconArrowLeft size={15} />
+            <span>Back to Login</span>
+          </Link>
+        </div>
+      </header>
+
+      <main className="auth-main-content">
         <div className="auth-glass-card">
           <Stack gap="xs" mb="lg">
             <Group justify="space-between" align="center">
