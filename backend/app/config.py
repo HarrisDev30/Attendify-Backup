@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     smtp_user: str | None = None
     smtp_password: str | None = None
     smtp_from_email: str | None = None
+    brevo_api_key: str | None = None
+    resend_api_key: str | None = None
     frontend_base_url: str = "http://localhost:5173"
     max_faces_per_frame: int = 20
     min_match_margin: float = 0.05
