@@ -52,6 +52,10 @@ class StaffAddRequest(BaseModel):
     org_role: OrgRole = OrgRole.ADMIN
 
 
+class StaffRoleUpdateRequest(BaseModel):
+    org_role: OrgRole
+
+
 # CRUD Endpoints
 @router.get("", response_model=list[OrganizationResponse])
 async def list_organizations(
@@ -545,7 +549,19 @@ async def add_org_staff(
         org_role=payload.org_role,
     )
     db.add(st)
+    user.token_version = (getattr(user, "token_version", 1) or 1) + 1
     await db.commit()
+
+    from app.services import audit_service
+
+    await audit_service.log_action(
+        action="ROLE_ASSIGNED",
+        resource_type="organization_staff",
+        resource_id=str(org_id),
+        user_id=scope.user.id,
+        institution_id=org.institution_id,
+        details=f"target_user={user.email}; org_role={payload.org_role.value}",
+    )
 
     if "newly_provisioned_user" in locals() and newly_provisioned_user is not None and att and att.email:
         from app.config import settings
@@ -621,6 +637,65 @@ async def list_all_campus_staff(
     return items
 
 
+@router.patch("/{org_id}/staff/{user_id}")
+async def update_org_staff_role(
+    org_id: uuid.UUID,
+    user_id: uuid.UUID,
+    payload: StaffRoleUpdateRequest,
+    db: AsyncSession = Depends(get_session),
+    scope: DomainScope = Depends(get_domain_scope),
+):
+    if not scope.is_admin_or_higher:
+        raise HTTPException(status_code=403, detail="Admin privileges required")
+
+    scope.assert_can_manage_org(org_id)
+
+    res = await db.execute(
+        select(OrganizationStaff).where(
+            OrganizationStaff.organization_id == org_id,
+            OrganizationStaff.user_id == user_id,
+        )
+    )
+    st = res.scalar_one_or_none()
+    if st is None:
+        raise HTTPException(status_code=404, detail="Staff assignment not found")
+
+    st.org_role = payload.org_role
+    target_user = await db.get(User, user_id)
+    if target_user is not None:
+        if target_user.role not in (UserRole.super_admin, UserRole.admin):
+            if payload.org_role == OrgRole.ADMIN:
+                target_user.role = UserRole.org_admin
+            else:
+                has_other_admin = (
+                    await db.execute(
+                        select(OrganizationStaff.id).where(
+                            OrganizationStaff.user_id == user_id,
+                            OrganizationStaff.organization_id != org_id,
+                            OrganizationStaff.org_role == OrgRole.ADMIN,
+                        ).limit(1)
+                    )
+                ).scalar_one_or_none()
+                if not has_other_admin:
+                    target_user.role = UserRole.marshal
+        target_user.token_version = (getattr(target_user, "token_version", 1) or 1) + 1
+
+    await db.commit()
+
+    from app.services import audit_service
+
+    org = await db.get(Organization, org_id)
+    await audit_service.log_action(
+        action="ROLE_UPDATED",
+        resource_type="organization_staff",
+        resource_id=str(org_id),
+        user_id=scope.user.id,
+        institution_id=org.institution_id if org else scope.institution_id,
+        details=f"target_user_id={user_id}; org_role={payload.org_role.value}",
+    )
+    return {"message": "Staff role updated successfully.", "org_role": payload.org_role.value}
+
+
 @router.delete("/{org_id}/staff/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def remove_org_staff(
     org_id: uuid.UUID,
@@ -642,5 +717,40 @@ async def remove_org_staff(
     st = res.scalar_one_or_none()
     if st:
         await db.delete(st)
+        await db.flush()
+
+        # Check remaining org assignments & downgrade User.role if none remain
+        remaining_res = await db.execute(
+            select(OrganizationStaff).where(OrganizationStaff.user_id == user_id)
+        )
+        remaining = list(remaining_res.scalars().all())
+        target_user = await db.get(User, user_id)
+        if target_user is not None:
+            if target_user.role not in (UserRole.super_admin, UserRole.admin):
+                if not remaining:
+                    att_res = await db.execute(
+                        select(Attendee).where(Attendee.user_id == user_id).limit(1)
+                    )
+                    att = att_res.scalar_one_or_none()
+                    if att and att.attendee_type == AttendeeType.student:
+                        target_user.role = UserRole.student
+                    else:
+                        target_user.role = UserRole.staff
+                elif not any(r.org_role == OrgRole.ADMIN for r in remaining):
+                    target_user.role = UserRole.marshal
+            target_user.token_version = (getattr(target_user, "token_version", 1) or 1) + 1
+
         await db.commit()
+
+        from app.services import audit_service
+
+        org = await db.get(Organization, org_id)
+        await audit_service.log_action(
+            action="ROLE_REVOKED",
+            resource_type="organization_staff",
+            resource_id=str(org_id),
+            user_id=scope.user.id,
+            institution_id=org.institution_id if org else scope.institution_id,
+            details=f"target_user_id={user_id}",
+        )
     return None

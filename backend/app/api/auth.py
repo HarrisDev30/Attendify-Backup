@@ -6,6 +6,7 @@ import uuid
 from app.config import settings
 from app.database import get_session
 from app.middleware.auth import get_current_user, require_admin
+from app.middleware.rate_limit import rate_limit
 from app.models.attendee import Attendee, AttendeeType
 from app.models.institution import Institution
 from app.models.organization import Organization
@@ -22,13 +23,15 @@ from app.schemas.auth import (
     RegisterStaffRequest,
     RegisterStudentRequest,
     TokenResponse,
+    UserActiveUpdateRequest,
     UserProfileResponse,
     UserResponse,
 )
+from app.services import audit_service
 from app.services.auth_service import create_access_token, decode_token
 from app.services.email_service import send_password_reset_email
 from app.utils.security import hash_password, verify_password
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -106,27 +109,65 @@ async def _build_user_profile(
     )
 
 
-@router.post("/login", response_model=TokenResponse)
-async def login(body: LoginRequest, session: AsyncSession = Depends(get_session)):
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+    dependencies=[Depends(rate_limit(15, 60, "auth_login"))],
+)
+async def login(
+    body: LoginRequest,
+    request: Request,
+    session: AsyncSession = Depends(get_session),
+):
+    client_ip = request.client.host if request.client else None
     result = await session.execute(
         select(User, Institution, Attendee)
         .outerjoin(Institution, User.institution_id == Institution.id)
         .outerjoin(Attendee, User.id == Attendee.user_id)
-        .where(User.email == body.email)
+        .where(func.lower(User.email) == body.email.strip().lower())
     )
     row = result.first()
     if not row:
+        await audit_service.log_action(
+            action="LOGIN_FAILED",
+            resource_type="user",
+            ip_address=client_ip,
+            details=f"Unknown email: {body.email.strip().lower()}",
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email, password, or institution portal.",
         )
 
     user, institution, attendee = row
+    if not getattr(user, "is_active", True):
+        await audit_service.log_action(
+            action="LOGIN_BLOCKED_INACTIVE",
+            resource_type="user",
+            resource_id=str(user.id),
+            user_id=user.id,
+            institution_id=user.institution_id,
+            ip_address=client_ip,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This account has been deactivated. Please contact your campus administrator.",
+        )
+
     if attendee is None:
         from app.api.attendees import _get_attendee_for_user
         attendee = await _get_attendee_for_user(session, user)
 
     if not verify_password(body.password, user.password_hash):
+        await audit_service.log_action(
+            action="LOGIN_FAILED",
+            resource_type="user",
+            resource_id=str(user.id),
+            user_id=user.id,
+            institution_id=user.institution_id,
+            ip_address=client_ip,
+            details="Invalid password",
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email, password, or institution portal.",
@@ -169,7 +210,16 @@ async def login(body: LoginRequest, session: AsyncSession = Depends(get_session)
             "assigned_org_ids": user_profile.assigned_org_ids,
             "is_marshal": user_profile.is_marshal,
             "marshal_org_ids": user_profile.marshal_org_ids,
+            "tv": getattr(user, "token_version", 1),
         }
+    )
+    await audit_service.log_action(
+        action="LOGIN_SUCCESS",
+        resource_type="user",
+        resource_id=str(user.id),
+        user_id=user.id,
+        institution_id=user.institution_id,
+        ip_address=client_ip,
     )
     return TokenResponse(
         access_token=token,
@@ -177,7 +227,11 @@ async def login(body: LoginRequest, session: AsyncSession = Depends(get_session)
     )
 
 
-@router.post("/register/student", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register/student",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit(10, 60, "auth_register"))],
+)
 async def register_student(
     body: RegisterStudentRequest,
     session: AsyncSession = Depends(get_session),
@@ -187,7 +241,11 @@ async def register_student(
     )
 
 
-@router.post("/register/staff", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register/staff",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit(10, 60, "auth_register"))],
+)
 async def register_staff(
     body: RegisterStaffRequest,
     session: AsyncSession = Depends(get_session),
@@ -283,6 +341,7 @@ async def _register_attendee(
             "assigned_org_ids": user_profile.assigned_org_ids,
             "is_marshal": user_profile.is_marshal,
             "marshal_org_ids": user_profile.marshal_org_ids,
+            "tv": getattr(user, "token_version", 1),
         }
     )
 
@@ -382,6 +441,9 @@ async def _issue_token_response(
     user: User,
     institution: Institution | None,
     attendee: Attendee | None,
+    *,
+    audit_action: str | None = None,
+    ip_address: str | None = None,
 ) -> TokenResponse:
     user_profile = await _build_user_profile(session, user, institution, attendee)
     role_val = user.role.value if hasattr(user.role, "value") else str(user.role)
@@ -396,13 +458,32 @@ async def _issue_token_response(
             "assigned_org_ids": user_profile.assigned_org_ids,
             "is_marshal": user_profile.is_marshal,
             "marshal_org_ids": user_profile.marshal_org_ids,
+            "tv": getattr(user, "token_version", 1),
         }
     )
+    if audit_action:
+        await audit_service.log_action(
+            action=audit_action,
+            resource_type="user",
+            resource_id=str(user.id),
+            user_id=user.id,
+            institution_id=user.institution_id,
+            ip_address=ip_address,
+        )
     return TokenResponse(access_token=token, user=user_profile)
 
 
-@router.post("/google", response_model=GoogleAuthResponse)
-async def google_auth(body: GoogleAuthRequest, session: AsyncSession = Depends(get_session)):
+@router.post(
+    "/google",
+    response_model=GoogleAuthResponse,
+    dependencies=[Depends(rate_limit(15, 60, "auth_google"))],
+)
+async def google_auth(
+    body: GoogleAuthRequest,
+    request: Request,
+    session: AsyncSession = Depends(get_session),
+):
+    client_ip = request.client.host if request.client else None
     if not settings.google_client_id:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -442,6 +523,19 @@ async def google_auth(body: GoogleAuthRequest, session: AsyncSession = Depends(g
     row = result.first()
     if row:
         user, institution, attendee = row
+        if not getattr(user, "is_active", True):
+            await audit_service.log_action(
+                action="GOOGLE_LOGIN_BLOCKED_INACTIVE",
+                resource_type="user",
+                resource_id=str(user.id),
+                user_id=user.id,
+                institution_id=user.institution_id,
+                ip_address=client_ip,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="This account has been deactivated. Please contact your campus administrator.",
+            )
         if attendee is None:
             from app.api.attendees import _get_attendee_for_user
             attendee = await _get_attendee_for_user(session, user)
@@ -458,7 +552,14 @@ async def google_auth(body: GoogleAuthRequest, session: AsyncSession = Depends(g
                     detail="This account does not belong to this campus portal.",
                 )
 
-        token_resp = await _issue_token_response(session, user, institution, attendee)
+        token_resp = await _issue_token_response(
+            session,
+            user,
+            institution,
+            attendee,
+            audit_action="GOOGLE_LOGIN_SUCCESS",
+            ip_address=client_ip,
+        )
         return GoogleAuthResponse(
             status="authenticated",
             access_token=token_resp.access_token,
@@ -600,16 +701,21 @@ def _password_fingerprint(password_hash: str) -> str:
     return hashlib.sha256(password_hash.encode("utf-8")).hexdigest()[:16]
 
 
-@router.post("/request-password-reset")
+@router.post(
+    "/request-password-reset",
+    dependencies=[Depends(rate_limit(5, 60, "auth_pwd_reset_req"))],
+)
 async def request_password_reset(
     body: PasswordResetRequestSchema,
+    request: Request,
     session: AsyncSession = Depends(get_session),
 ):
+    client_ip = request.client.host if request.client else None
     clean_email = body.email.strip().lower()
     res = await session.execute(select(User).where(func.lower(User.email) == clean_email))
     user = res.scalar_one_or_none()
 
-    if user is not None:
+    if user is not None and getattr(user, "is_active", True):
         reset_token = create_access_token(
             {
                 "purpose": "password_reset",
@@ -621,17 +727,30 @@ async def request_password_reset(
         base_url = settings.frontend_base_url.rstrip("/")
         reset_link = f"{base_url}/reset-password?token={reset_token}"
         await send_password_reset_email(user.email, reset_link)
+        await audit_service.log_action(
+            action="PASSWORD_RESET_REQUESTED",
+            resource_type="user",
+            resource_id=str(user.id),
+            user_id=user.id,
+            institution_id=user.institution_id,
+            ip_address=client_ip,
+        )
 
     return {
         "message": "If an account with that email exists, a password reset link has been sent."
     }
 
 
-@router.post("/reset-password")
+@router.post(
+    "/reset-password",
+    dependencies=[Depends(rate_limit(10, 60, "auth_pwd_reset_confirm"))],
+)
 async def reset_password(
     body: PasswordResetConfirmSchema,
+    request: Request,
     session: AsyncSession = Depends(get_session),
 ):
+    client_ip = request.client.host if request.client else None
     if body.new_password != body.confirm_password:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -661,5 +780,85 @@ async def reset_password(
         )
 
     user.password_hash = hash_password(body.new_password)
+    user.token_version = (getattr(user, "token_version", 1) or 1) + 1
     await session.flush()
+    await audit_service.log_action(
+        action="PASSWORD_RESET_COMPLETED",
+        resource_type="user",
+        resource_id=str(user.id),
+        user_id=user.id,
+        institution_id=user.institution_id,
+        ip_address=client_ip,
+    )
     return {"message": "Password has been reset successfully. You can now sign in."}
+
+
+@router.patch("/users/{user_id}/active")
+async def set_user_active_status(
+    user_id: uuid.UUID,
+    body: UserActiveUpdateRequest,
+    request: Request,
+    session: AsyncSession = Depends(get_session),
+    current_admin: User = Depends(require_admin),
+):
+    if current_admin.role not in (UserRole.admin, UserRole.super_admin):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only Campus Administrators or Super Admins can deactivate or reactivate users.",
+        )
+
+    if current_admin.id == user_id and not body.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You cannot deactivate your own account.",
+        )
+
+    target_user = await session.get(User, user_id)
+    if target_user is None:
+        raise HTTPException(status_code=404, detail="User not found.")
+
+    if current_admin.role != UserRole.super_admin and target_user.institution_id != current_admin.institution_id:
+        raise HTTPException(status_code=403, detail="Cannot manage users from another institution.")
+
+    if target_user.role == UserRole.super_admin and current_admin.role != UserRole.super_admin:
+        raise HTTPException(status_code=403, detail="Cannot modify a Super Admin account.")
+
+    # Protect the last active Institution Admin
+    if not body.is_active and target_user.role == UserRole.admin and target_user.institution_id:
+        other_admins = (
+            await session.execute(
+                select(func.count(User.id)).where(
+                    User.institution_id == target_user.institution_id,
+                    User.role == UserRole.admin,
+                    User.is_active.is_(True),
+                    User.id != target_user.id,
+                )
+            )
+        ).scalar() or 0
+        if other_admins == 0:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Cannot deactivate the last active Campus Administrator for this institution.",
+            )
+
+    target_user.is_active = body.is_active
+    target_user.token_version = (getattr(target_user, "token_version", 1) or 1) + 1
+    await session.flush()
+
+    client_ip = request.client.host if request.client else None
+    await audit_service.log_action(
+        action="USER_REACTIVATED" if body.is_active else "USER_DEACTIVATED",
+        resource_type="user",
+        resource_id=str(target_user.id),
+        user_id=current_admin.id,
+        institution_id=target_user.institution_id,
+        ip_address=client_ip,
+        details=f"target_email={target_user.email}",
+    )
+
+    return {
+        "id": str(target_user.id),
+        "email": target_user.email,
+        "is_active": target_user.is_active,
+        "token_version": target_user.token_version,
+    }

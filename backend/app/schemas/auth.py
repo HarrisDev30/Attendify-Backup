@@ -134,3 +134,7 @@ class PasswordResetConfirmSchema(BaseModel):
     token: str = Field(..., min_length=10)
     new_password: str = Field(..., min_length=8)
     confirm_password: str = Field(..., min_length=8)
+
+
+class UserActiveUpdateRequest(BaseModel):
+    is_active: bool

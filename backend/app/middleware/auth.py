@@ -1,42 +1,48 @@
 import uuid
 
+from app.database import get_session
 from app.models.user import User, UserRole
 from app.services.auth_service import decode_token
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.ext.asyncio import AsyncSession
 
 _bearer = HTTPBearer(auto_error=False)
 
 
 async def get_optional_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    db: AsyncSession = Depends(get_session),
 ) -> User | None:
     if credentials is None:
         return None
     payload = decode_token(credentials.credentials)
     if payload is None:
         return None
-    user_id: str | None = payload.get("sub")
-    if user_id is None:
+    if payload.get("purpose") in ("google_onboarding", "password_reset"):
         return None
 
-    email: str = payload.get("email", "")
-    role_raw: str = payload.get("role", "")
-    institution_id_raw: str | None = payload.get("institution_id")
-    institution_id = uuid.UUID(institution_id_raw) if institution_id_raw else None
-
-    try:
-        role = UserRole(role_raw)
-    except ValueError:
+    user_id: str | None = payload.get("sub")
+    if user_id is None:
         return None
 
     try:
         uid = uuid.UUID(user_id)
     except ValueError:
-        uid = user_id
+        return None
 
-    user = User(id=uid, email=email, role=role, institution_id=institution_id)
-    return user
+    db_user = await db.get(User, uid)
+    if db_user is None:
+        return None
+
+    if not getattr(db_user, "is_active", True):
+        return None
+
+    token_tv = payload.get("tv")
+    if token_tv is not None and token_tv != getattr(db_user, "token_version", 1):
+        return None
+
+    return db_user
 
 
 async def get_current_user(
@@ -70,4 +76,3 @@ require_admin_or_marshal = require_role(UserRole.super_admin, UserRole.admin, Us
 
 # Re-export deep DomainScope policy engine
 from app.middleware.domain_scope import DomainScope, get_domain_scope  # noqa: E402, F401
-

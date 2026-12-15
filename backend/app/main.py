@@ -28,7 +28,15 @@ from fastapi.middleware.cors import CORSMiddleware
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    import logging
     import os
+
+    if settings.jwt_secret_key in ("change-me-in-production", "replace-with-a-strong-random-secret"):
+        logging.getLogger(__name__).warning(
+            "SECURITY WARNING: JWT_SECRET_KEY is using a default placeholder! "
+            "Set a strong random JWT_SECRET_KEY in backend/.env before production deployment."
+        )
+
     os.makedirs(settings.profile_photo_dir, exist_ok=True)
     os.makedirs(settings.event_photo_dir, exist_ok=True)
 
