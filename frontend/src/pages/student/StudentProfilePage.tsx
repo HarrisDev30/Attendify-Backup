@@ -347,11 +347,6 @@ export default function StudentProfilePage() {
 
           {/* Status Chips */}
           <div className="profile-status-chips">
-            {profile?.attendee_type && (
-              <span className="profile-chip neutral" style={{ textTransform: "capitalize" }}>
-                {profile.attendee_type}
-              </span>
-            )}
             {isOrgAdmin && (
               <span className="profile-chip brand">
                 <IconBuildingCommunity size={11} />
