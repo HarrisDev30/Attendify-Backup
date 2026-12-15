@@ -53,7 +53,7 @@ export default function CompleteProfilePage() {
       setDepartmentId(null);
       return;
     }
-    getDepartments({ institution_id: institutionId })
+    getDepartments({ institution_id: institutionId, org_type: "college" })
       .then((res) => {
         setDepartments(res.items || []);
         setDepartmentId(null);
