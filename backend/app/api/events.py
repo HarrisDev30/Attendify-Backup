@@ -167,25 +167,31 @@ async def list_upcoming_events(
     department_id: str | None = Query(None),
     session: AsyncSession = Depends(get_session),
     current_user: User | None = Depends(get_current_user),
+    scope: DomainScope = Depends(get_domain_scope),
 ):
-    org_filter = organization_id or department_id
-    inst_filter = None
-    if current_user:
-        if current_user.role == UserRole.super_admin:
-            inst_filter = None
-        else:
-            inst_filter = str(current_user.institution_id) if current_user.institution_id else None
+    requested_org = organization_id or department_id
+    org_filter: str | None = None
+    inst_filter: str | None = None
 
-    if current_user and current_user.role != UserRole.admin and current_user.role != UserRole.super_admin:
-        attendee_res = await session.execute(
-            select(Attendee).options(selectinload(Attendee.organization)).where(Attendee.user_id == current_user.id)
-        )
-        att = attendee_res.scalar_one_or_none()
-        if att:
-            if not org_filter and att.organization_id:
+    if scope.is_super_admin:
+        org_filter = requested_org
+    elif scope.is_institution_admin:
+        inst_filter = str(scope.institution_id) if scope.institution_id else None
+        org_filter = requested_org
+    else:
+        inst_filter = str(scope.institution_id) if scope.institution_id else None
+        if scope.assigned_org_ids:
+            allowed_strs = {str(oid) for oid in scope.assigned_org_ids}
+            org_filter = requested_org if (requested_org and requested_org in allowed_strs) else str(scope.assigned_org_ids[0])
+        elif current_user:
+            attendee_res = await session.execute(
+                select(Attendee).options(selectinload(Attendee.organization)).where(Attendee.user_id == current_user.id)
+            )
+            att = attendee_res.scalar_one_or_none()
+            if att and att.organization_id:
                 org_filter = str(att.organization_id)
-            if not inst_filter and att.organization and att.organization.institution_id:
-                inst_filter = str(att.organization.institution_id)
+                if not inst_filter and att.organization and att.organization.institution_id:
+                    inst_filter = str(att.organization.institution_id)
 
     skip = (page - 1) * size
     events_with_counts = await event_service.get_upcoming_events(
@@ -221,25 +227,31 @@ async def list_all_events(
     department_id: str | None = Query(None),
     session: AsyncSession = Depends(get_session),
     current_user: User | None = Depends(get_current_user),
+    scope: DomainScope = Depends(get_domain_scope),
 ):
-    org_filter = organization_id or department_id
-    inst_filter = None
-    if current_user:
-        if current_user.role == UserRole.super_admin:
-            inst_filter = None
-        else:
-            inst_filter = str(current_user.institution_id) if current_user.institution_id else None
+    requested_org = organization_id or department_id
+    org_filter: str | None = None
+    inst_filter: str | None = None
 
-    if current_user and current_user.role != UserRole.admin and current_user.role != UserRole.super_admin:
-        attendee_res = await session.execute(
-            select(Attendee).options(selectinload(Attendee.organization)).where(Attendee.user_id == current_user.id)
-        )
-        att = attendee_res.scalar_one_or_none()
-        if att:
-            if not org_filter and att.organization_id:
+    if scope.is_super_admin:
+        org_filter = requested_org
+    elif scope.is_institution_admin:
+        inst_filter = str(scope.institution_id) if scope.institution_id else None
+        org_filter = requested_org
+    else:
+        inst_filter = str(scope.institution_id) if scope.institution_id else None
+        if scope.assigned_org_ids:
+            allowed_strs = {str(oid) for oid in scope.assigned_org_ids}
+            org_filter = requested_org if (requested_org and requested_org in allowed_strs) else str(scope.assigned_org_ids[0])
+        elif current_user:
+            attendee_res = await session.execute(
+                select(Attendee).options(selectinload(Attendee.organization)).where(Attendee.user_id == current_user.id)
+            )
+            att = attendee_res.scalar_one_or_none()
+            if att and att.organization_id:
                 org_filter = str(att.organization_id)
-            if not inst_filter and att.organization and att.organization.institution_id:
-                inst_filter = str(att.organization.institution_id)
+                if not inst_filter and att.organization and att.organization.institution_id:
+                    inst_filter = str(att.organization.institution_id)
 
     skip = (page - 1) * size
     events_with_counts = await event_service.get_all_events(

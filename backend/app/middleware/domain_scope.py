@@ -4,12 +4,12 @@ from typing import Any
 from app.database import get_session
 from app.middleware.auth import get_current_user
 from app.models.attendance_session import AttendanceSession
-from app.models.event import Event
+from app.models.event import Event, EventTargetScope
 from app.models.organization import Organization
 from app.models.organization_staff import OrganizationStaff, OrgRole
 from app.models.user import User, UserRole
 from fastapi import Depends, HTTPException, status
-from sqlalchemy import or_, select
+from sqlalchemy import String, cast, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import Select
 
@@ -78,13 +78,17 @@ class DomainScope:
                 # User has no assigned organizations -> empty result set
                 query = query.where(model_class.organization_id == None)  # noqa: E711
             else:
-                # Handle Event models with optional co-hosts
+                # Handle Event models with optional co-hosts & target_scope
                 if model_class is Event or hasattr(model_class, "co_host_dept_ids"):
-                    # Check primary organization_id or co-hosting match
+                    co_host_clauses = [
+                        cast(model_class.co_host_dept_ids, String).like(f"%{str(oid)}%")
+                        for oid in self.assigned_org_ids
+                    ]
                     query = query.where(
                         or_(
                             model_class.organization_id.in_(self.assigned_org_ids),
-                            model_class.organization_id == None,  # System-wide events in institution
+                            model_class.target_scope == EventTargetScope.all,
+                            *co_host_clauses,
                         )
                     )
                 else:

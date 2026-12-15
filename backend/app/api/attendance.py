@@ -403,7 +403,16 @@ async def session_summary(
     if event.institution_id:
         total_query = total_query.where(Attendee.institution_id == event.institution_id)
     if event.organization_id and event.target_scope != EventTargetScope.all:
-        total_query = total_query.where(Attendee.organization_id == event.organization_id)
+        allowed_org_ids = [event.organization_id]
+        if event.target_scope == EventTargetScope.selected_departments and event.co_host_dept_ids:
+            for cid in event.co_host_dept_ids:
+                try:
+                    cid_uuid = cid if isinstance(cid, uuid.UUID) else uuid.UUID(str(cid))
+                    if cid_uuid not in allowed_org_ids:
+                        allowed_org_ids.append(cid_uuid)
+                except ValueError:
+                    pass
+        total_query = total_query.where(Attendee.organization_id.in_(allowed_org_ids))
 
     total_result = await session.execute(total_query)
     total_attendees = total_result.scalar() or 0
