@@ -1,3 +1,5 @@
+import hashlib
+import secrets
 import uuid
 
 from app.database import get_session
@@ -501,13 +503,14 @@ async def add_org_staff(
                 user = res.scalar_one_or_none()
 
             # Auto-create User account for attendee if none exists
+            newly_provisioned_user: User | None = None
             if not user:
                 from app.utils.security import hash_password
                 user_email = att.email or f"{att.identifier.lower()}@university.edu"
                 target_role = UserRole.org_admin if payload.org_role == OrgRole.ADMIN else UserRole.marshal
                 user = User(
                     email=user_email,
-                    password_hash=hash_password("Password123!"),
+                    password_hash=hash_password(secrets.token_urlsafe(32)),
                     first_name=att.first_name,
                     last_name=att.last_name,
                     role=target_role,
@@ -516,6 +519,7 @@ async def add_org_staff(
                 db.add(user)
                 await db.flush()
                 att.user_id = user.id
+                newly_provisioned_user = user
 
     if not user:
         raise HTTPException(status_code=404, detail="User account not found for this person")
@@ -542,6 +546,27 @@ async def add_org_staff(
     )
     db.add(st)
     await db.commit()
+
+    if "newly_provisioned_user" in locals() and newly_provisioned_user is not None and att and att.email:
+        from app.config import settings
+        from app.services.auth_service import create_access_token
+        from app.services.email_service import send_password_reset_email
+
+        pwd_fp = hashlib.sha256(newly_provisioned_user.password_hash.encode("utf-8")).hexdigest()[:16]
+        setup_token = create_access_token(
+            {
+                "purpose": "password_reset",
+                "sub": str(newly_provisioned_user.id),
+                "pwd_fp": pwd_fp,
+            },
+            expires_minutes=60 * 24,
+        )
+        setup_link = f"{settings.frontend_base_url.rstrip('/')}/reset-password?token={setup_token}"
+        try:
+            await send_password_reset_email(newly_provisioned_user.email, setup_link)
+        except Exception:
+            pass
+
     return {"message": f"Organization staff assigned successfully. User: {user.email}"}
 
 

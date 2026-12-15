@@ -1,4 +1,6 @@
+import hashlib
 import os
+import secrets
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -601,6 +603,7 @@ async def create_attendee(
 
     # Auto-provision or link User account for authenticated campus access
     target_user_id = None
+    newly_provisioned_user: User | None = None
     if body.email:
         user_res = await session.execute(select(User).where(User.email == body.email))
         existing_user = user_res.scalar_one_or_none()
@@ -610,7 +613,7 @@ async def create_attendee(
             target_role = UserRole.staff if body.attendee_type in ("faculty", "staff") else UserRole.student
             new_user = User(
                 email=body.email,
-                password_hash=hash_password("Password123!"),
+                password_hash=hash_password(secrets.token_urlsafe(32)),
                 first_name=body.first_name,
                 last_name=body.last_name,
                 role=target_role,
@@ -619,11 +622,31 @@ async def create_attendee(
             session.add(new_user)
             await session.flush()
             target_user_id = new_user.id
+            newly_provisioned_user = new_user
 
     if target_user_id:
         data["user_id"] = target_user_id
 
     attendee = await attendee_service.create_attendee(session, data)
+
+    if newly_provisioned_user is not None:
+        from app.services.auth_service import create_access_token
+        from app.services.email_service import send_password_reset_email
+
+        pwd_fp = hashlib.sha256(newly_provisioned_user.password_hash.encode("utf-8")).hexdigest()[:16]
+        setup_token = create_access_token(
+            {
+                "purpose": "password_reset",
+                "sub": str(newly_provisioned_user.id),
+                "pwd_fp": pwd_fp,
+            },
+            expires_minutes=60 * 24,
+        )
+        setup_link = f"{settings.frontend_base_url.rstrip('/')}/reset-password?token={setup_token}"
+        try:
+            await send_password_reset_email(newly_provisioned_user.email, setup_link)
+        except Exception:
+            pass
     att_type_val = attendee.attendee_type.value if hasattr(attendee.attendee_type, "value") else str(attendee.attendee_type)
     return AttendeeResponse(
         id=str(attendee.id),
