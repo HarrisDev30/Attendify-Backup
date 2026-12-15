@@ -142,6 +142,24 @@ export default function RegistrationCamera({ onCapture, onBack, onDone, phases }
     return canvas.toDataURL("image/jpeg", 0.92);
   }, []);
 
+  const isFrameTooDark = useCallback((): boolean => {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth) return false;
+    const sample = document.createElement("canvas");
+    sample.width = 64;
+    sample.height = 48;
+    const ctx = sample.getContext("2d");
+    if (!ctx) return false;
+    ctx.drawImage(video, 0, 0, 64, 48);
+    const data = ctx.getImageData(0, 0, 64, 48).data;
+    let sum = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      sum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    }
+    const avgLuma = sum / (64 * 48);
+    return avgLuma < 32;
+  }, []);
+
   const triggerCapture = useCallback(async (dataUrl: string, phaseKey: string) => {
     uploadingRef.current = true;
     setFlash(true);
@@ -195,6 +213,9 @@ export default function RegistrationCamera({ onCapture, onBack, onDone, phases }
 
         if (timestamp < phaseCooldownUntilRef.current) {
           goodFramesRef.current = 0;
+        } else if (isFrameTooDark()) {
+          goodFramesRef.current = 0;
+          setOrientation((prev) => ({ ...prev, detected: false }));
         } else {
           const currentGuide = guidanceForOrientation(est, currentPhase?.key ?? "");
           if (currentGuide.state === "ok") {
@@ -223,7 +244,7 @@ export default function RegistrationCamera({ onCapture, onBack, onDone, phases }
       isRunning = false;
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     };
-  }, [cameraReady, allDone, currentPhase, grabFrame, triggerCapture]);
+  }, [cameraReady, allDone, currentPhase, grabFrame, isFrameTooDark, triggerCapture]);
 
   const handleRetakeAngle = (index: number) => {
     setCurrentPhaseIdx(index);
@@ -262,6 +283,7 @@ export default function RegistrationCamera({ onCapture, onBack, onDone, phases }
         videoRef.current.srcObject = stream;
         videoRef.current.onloadedmetadata = () => {
           videoRef.current?.play();
+          phaseCooldownUntilRef.current = performance.now() + 1500;
           setCameraReady(true);
         };
       }

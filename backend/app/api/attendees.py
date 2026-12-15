@@ -395,6 +395,20 @@ async def upload_my_embedding(
 
     embedding_bytes, det_score, _ = face_data[0]
 
+    # Enforce enrollment photo quality (reject dark, blurry, or occluded frames)
+    import cv2
+    import numpy as np
+    from app.anti_spoofing.config import DEFAULT_CONFIG
+    from app.anti_spoofing.quality import assess_face_quality
+
+    raw_img = cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_COLOR)
+    q_res = assess_face_quality(raw_img, primary_info.get("bbox"), DEFAULT_CONFIG)
+    if not q_res.passed:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Photo quality check failed ({q_res.reason}). Please ensure good lighting and hold steady.",
+        )
+
     emb = await registration_service.save_embedding(
         session=session,
         attendee_id=attendee.id,
