@@ -139,14 +139,22 @@ async def update_my_profile(
     if attendee is None:
         raise HTTPException(status_code=404, detail="Attendee profile not found")
 
-    data = {k: v for k, v in body.model_dump().items() if v is not None}
-    if "department_id" in data:
-        data["organization_id"] = uuid.UUID(data.pop("department_id"))
-    if "organization_id" in data and isinstance(data["organization_id"], str):
-        data["organization_id"] = uuid.UUID(data["organization_id"])
+    # Students/attendees may only self-update their name; department & ID are admin-managed.
+    data: dict[str, str] = {}
+    if body.first_name is not None and body.first_name.strip():
+        data["first_name"] = body.first_name.strip()
+    if body.last_name is not None and body.last_name.strip():
+        data["last_name"] = body.last_name.strip()
 
     if data:
         attendee = await attendee_service.update_attendee(session, attendee.id, data)
+        db_user = await session.get(User, current_user.id)
+        if db_user is not None:
+            if "first_name" in data:
+                db_user.first_name = data["first_name"]
+            if "last_name" in data:
+                db_user.last_name = data["last_name"]
+            await session.flush()
 
     num_emb = await registration_service.count_embeddings(session, attendee.id)
     org = await session.get(Organization, attendee.organization_id)

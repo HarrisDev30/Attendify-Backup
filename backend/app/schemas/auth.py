@@ -124,3 +124,13 @@ class GoogleCompleteProfileRequest(BaseModel):
     last_name: str = Field(..., min_length=1, max_length=100)
     identifier: str = Field(..., min_length=1, max_length=50)
     department_id: str = Field(..., max_length=36)
+
+
+class PasswordResetRequestSchema(BaseModel):
+    email: str = Field(..., max_length=255)
+
+
+class PasswordResetConfirmSchema(BaseModel):
+    token: str = Field(..., min_length=10)
+    new_password: str = Field(..., min_length=8)
+    confirm_password: str = Field(..., min_length=8)

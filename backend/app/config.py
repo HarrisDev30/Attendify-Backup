@@ -34,6 +34,12 @@ class Settings(BaseSettings):
     faiss_pq_bits: int = 8
     redis_url: str | None = None
     google_client_id: str | None = None
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    smtp_from_email: str | None = None
+    frontend_base_url: str = "http://localhost:5173"
     max_faces_per_frame: int = 20
     min_match_margin: float = 0.05
     max_image_size_bytes: int = 5 * 1024 * 1024

@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import secrets
 import uuid
 
@@ -15,6 +16,8 @@ from app.schemas.auth import (
     GoogleAuthResponse,
     GoogleCompleteProfileRequest,
     LoginRequest,
+    PasswordResetConfirmSchema,
+    PasswordResetRequestSchema,
     RegisterRequest,
     RegisterStaffRequest,
     RegisterStudentRequest,
@@ -23,6 +26,7 @@ from app.schemas.auth import (
     UserResponse,
 )
 from app.services.auth_service import create_access_token, decode_token
+from app.services.email_service import send_password_reset_email
 from app.utils.security import hash_password, verify_password
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
@@ -590,3 +594,72 @@ async def google_complete_profile(
     await session.flush()
 
     return await _issue_token_response(session, user, institution, attendee)
+
+
+def _password_fingerprint(password_hash: str) -> str:
+    return hashlib.sha256(password_hash.encode("utf-8")).hexdigest()[:16]
+
+
+@router.post("/request-password-reset")
+async def request_password_reset(
+    body: PasswordResetRequestSchema,
+    session: AsyncSession = Depends(get_session),
+):
+    clean_email = body.email.strip().lower()
+    res = await session.execute(select(User).where(func.lower(User.email) == clean_email))
+    user = res.scalar_one_or_none()
+
+    if user is not None:
+        reset_token = create_access_token(
+            {
+                "purpose": "password_reset",
+                "sub": str(user.id),
+                "pwd_fp": _password_fingerprint(user.password_hash),
+            },
+            expires_minutes=15,
+        )
+        base_url = settings.frontend_base_url.rstrip("/")
+        reset_link = f"{base_url}/reset-password?token={reset_token}"
+        await send_password_reset_email(user.email, reset_link)
+
+    return {
+        "message": "If an account with that email exists, a password reset link has been sent."
+    }
+
+
+@router.post("/reset-password")
+async def reset_password(
+    body: PasswordResetConfirmSchema,
+    session: AsyncSession = Depends(get_session),
+):
+    if body.new_password != body.confirm_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Passwords do not match.",
+        )
+
+    payload = decode_token(body.token)
+    if not payload or payload.get("purpose") != "password_reset":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired password reset link.",
+        )
+
+    try:
+        user_id = uuid.UUID(str(payload.get("sub")))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid reset token.")
+
+    user = await session.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found.")
+
+    if payload.get("pwd_fp") != _password_fingerprint(user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="This password reset link has already been used or invalidated.",
+        )
+
+    user.password_hash = hash_password(body.new_password)
+    await session.flush()
+    return {"message": "Password has been reset successfully. You can now sign in."}

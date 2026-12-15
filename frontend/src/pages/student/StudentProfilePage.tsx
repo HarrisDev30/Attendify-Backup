@@ -8,7 +8,6 @@ import {
   Checkbox,
   Stack,
   Textarea,
-  Select,
   Skeleton,
   Menu,
   Group,
@@ -37,6 +36,7 @@ import {
   uploadProfilePhoto,
   deleteProfilePhoto,
 } from "../../api/attendees";
+import { requestPasswordReset } from "../../api/auth";
 import { getDepartments } from "../../api/departments";
 import type { AttendeeProfileResponse, AttendanceSummary, DepartmentListResponse } from "../../types/auth";
 import ConsentForm from "../../components/ConsentForm";
@@ -75,6 +75,8 @@ export default function StudentProfilePage() {
   const [removalChecked, setRemovalChecked] = useState(false);
   const [removalLoading, setRemovalLoading] = useState(false);
   const [removalReason, setRemovalReason] = useState("");
+  const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [resetSending, setResetSending] = useState(false);
   const [photoUploading, setPhotoUploading] = useState(false);
   const [cropperOpen, setCropperOpen] = useState(false);
   const [cropperImageSrc, setCropperImageSrc] = useState<string | null>(null);
@@ -145,7 +147,7 @@ export default function StudentProfilePage() {
   };
 
   const { submit: saveProfile, submitting } = useFormSubmit(
-    (formData: { first_name: string; last_name: string; identifier: string; department_id?: string }) =>
+    (formData: { first_name: string; last_name: string }) =>
       updateMyProfile(formData),
     {
       onSuccess: () => {
@@ -523,8 +525,6 @@ export default function StudentProfilePage() {
                     saveProfile({
                       first_name: editForm.first_name,
                       last_name: editForm.last_name,
-                      identifier: editForm.identifier,
-                      department_id: editForm.department_id || undefined,
                     });
                   }}
                 >
@@ -549,19 +549,17 @@ export default function StudentProfilePage() {
                     <TextInput
                       label={isStudent ? "Student ID" : "Staff Identifier"}
                       value={editForm.identifier}
-                      onChange={(e) => setEditForm((f) => ({ ...f, identifier: e.currentTarget.value }))}
-                      required
+                      disabled
+                      description="Managed by your campus administrator"
                       size="sm"
                     />
 
-                    {isStudent && departments.length > 0 && (
-                      <Select
+                    {isStudent && (
+                      <TextInput
                         label="Department"
-                        placeholder="Select department"
-                        data={departments.map((d) => ({ value: d.id, label: `${d.code} - ${d.name}` }))}
-                        value={editForm.department_id}
-                        onChange={(val) => setEditForm((f) => ({ ...f, department_id: val || "" }))}
-                        clearable
+                        value={profile?.department_name ? `${profile.department_code || ""} - ${profile.department_name}`.replace(/^ - /, "") : "Unassigned"}
+                        disabled
+                        description="Contact your campus administrator to change department"
                         size="sm"
                       />
                     )}
@@ -656,6 +654,15 @@ export default function StudentProfilePage() {
               </>
             )}
 
+            <div className="profile-divider" />
+            <button
+              className="profile-action-row"
+              onClick={() => setResetModalOpen(true)}
+            >
+              <span className="profile-action-row-label">Reset Password via Email</span>
+              <IconChevronRight size={16} className="profile-action-row-chevron" />
+            </button>
+
             {isStudent && (
               <>
                 <div className="profile-divider" />
@@ -724,6 +731,53 @@ export default function StudentProfilePage() {
             </Button>
             <Button color="red" disabled={!removalChecked} loading={removalLoading} onClick={handleRemoval}>
               Confirm Removal
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+
+      <Modal
+        opened={resetModalOpen}
+        onClose={() => setResetModalOpen(false)}
+        title="Reset Password via Email"
+      >
+        <Stack gap="md">
+          <Alert color="blue" variant="light">
+            We will send a password reset confirmation link to{" "}
+            <strong>{profile?.email || user?.email}</strong>. The link expires in 15 minutes.
+          </Alert>
+          <Group justify="flex-end">
+            <Button variant="default" onClick={() => setResetModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              color="blue"
+              loading={resetSending}
+              onClick={async () => {
+                const targetEmail = profile?.email || user?.email;
+                if (!targetEmail) return;
+                setResetSending(true);
+                try {
+                  const res = await requestPasswordReset(targetEmail);
+                  notifications.show({
+                    title: "Confirmation Email Sent",
+                    message: res.message,
+                    color: "teal",
+                    icon: <IconCheck size={16} />,
+                  });
+                  setResetModalOpen(false);
+                } catch (err: unknown) {
+                  notifications.show({
+                    title: "Failed to Send Reset Link",
+                    message: getApiError(err),
+                    color: "red",
+                  });
+                } finally {
+                  setResetSending(false);
+                }
+              }}
+            >
+              Send Confirmation Link
             </Button>
           </Group>
         </Stack>

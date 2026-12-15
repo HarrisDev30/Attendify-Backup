@@ -58,3 +58,19 @@ export async function completeGoogleProfile(
   const { data } = await client.post<TokenResponse>("/auth/google/complete-profile", body);
   return data;
 }
+
+export async function requestPasswordReset(email: string): Promise<{ message: string }> {
+  const { data } = await client.post<{ message: string }>("/auth/request-password-reset", {
+    email,
+  });
+  return data;
+}
+
+export async function confirmPasswordReset(body: {
+  token: string;
+  new_password: string;
+  confirm_password: string;
+}): Promise<{ message: string }> {
+  const { data } = await client.post<{ message: string }>("/auth/reset-password", body);
+  return data;
+}
