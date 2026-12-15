@@ -25,6 +25,7 @@ from app.models.attendee import Attendee
 from app.models.attendance_log import AttendanceLog
 from app.models.event import Event
 from app.models.institution import Institution
+from app.models.notification import Notification, NotificationType
 from app.models.scanner_device import ScannerDevice
 from app.models.user import User, UserRole
 from app.services.faiss_index import get_active_indices_telemetry
@@ -177,6 +178,38 @@ async def update_super_admin_system_status(
     settings.updated_at = datetime.now(UTC)
     await db.commit()
     await db.refresh(settings)
+
+    # Fan out persistent global/institution notification for broadcasts
+    if settings.announcement or settings.maintenance_mode:
+        target_slug = settings.target_campus
+        user_stmt = select(User.id)
+        if target_slug and target_slug != "all":
+            inst_row = (
+                await db.execute(
+                    select(Institution).where(func.lower(Institution.code) == target_slug)
+                )
+            ).scalar_one_or_none()
+            user_stmt = user_stmt.where(User.institution_id == inst_row.id) if inst_row else user_stmt.where(False)
+        else:
+            user_stmt = user_stmt.where(User.institution_id.is_not(None))
+
+        recipient_ids = (await db.execute(user_stmt)).scalars().all()
+        if recipient_ids:
+            title = "System Maintenance Notice" if settings.maintenance_mode else "System Broadcast"
+            msg = settings.announcement or "Scheduled system maintenance is currently in progress."
+            db.add_all(
+                [
+                    Notification(
+                        user_id=uid,
+                        title=title,
+                        message=msg,
+                        notification_type=NotificationType.system_announcement,
+                    )
+                    for uid in recipient_ids
+                ]
+            )
+            await db.commit()
+
     return {
         "maintenance_mode": settings.maintenance_mode,
         "announcement": settings.announcement,

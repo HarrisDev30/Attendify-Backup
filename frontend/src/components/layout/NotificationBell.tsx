@@ -175,7 +175,18 @@ export default function NotificationBell() {
             </Box>
           ) : (
             <Stack gap={0}>
-              {notifications.map((n, idx) => (
+              {notifications.map((n, idx) => {
+                const isBroadcast = n.notification_type === "system_announcement";
+                const baseBg = isBroadcast
+                  ? "rgba(245, 158, 11, 0.10)"
+                  : n.is_read
+                    ? "transparent"
+                    : "var(--surface-0)";
+                const hoverBg = isBroadcast
+                  ? "rgba(245, 158, 11, 0.16)"
+                  : "var(--surface-2)";
+
+                return (
                 <Box
                   key={n.id}
                   p="sm"
@@ -187,15 +198,14 @@ export default function NotificationBell() {
                       idx === notifications.length - 1
                         ? "none"
                         : "1px solid var(--border-subtle)",
-                    background: n.is_read ? "transparent" : "var(--surface-0)",
+                    borderLeft: isBroadcast ? "3px solid #f59e0b" : "none",
+                    background: baseBg,
                   }}
                   onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = "var(--surface-2)";
+                    e.currentTarget.style.backgroundColor = hoverBg;
                   }}
                   onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = n.is_read
-                      ? "transparent"
-                      : "var(--surface-0)";
+                    e.currentTarget.style.backgroundColor = baseBg;
                   }}
                   onMouseDown={(e) => {
                     e.currentTarget.style.transform = "scale(0.99)";
@@ -212,14 +222,31 @@ export default function NotificationBell() {
                             width: 6,
                             height: 6,
                             borderRadius: "50%",
-                            backgroundColor: "#10b981",
+                            backgroundColor: isBroadcast ? "#f59e0b" : "#10b981",
                             flexShrink: 0,
                           }}
                         />
                       )}
+                      {isBroadcast && (
+                        <span
+                          style={{
+                            fontSize: "0.625rem",
+                            fontWeight: 700,
+                            letterSpacing: "0.03em",
+                            textTransform: "uppercase",
+                            color: "#b45309",
+                            background: "rgba(245, 158, 11, 0.18)",
+                            padding: "1px 5px",
+                            borderRadius: "4px",
+                            flexShrink: 0,
+                          }}
+                        >
+                          Broadcast
+                        </span>
+                      )}
                       <Text
                         size="xs"
-                        fw={n.is_read ? 500 : 600}
+                        fw={n.is_read && !isBroadcast ? 500 : 600}
                         c="var(--text-primary)"
                         lh={1.25}
                         truncate
@@ -249,7 +276,8 @@ export default function NotificationBell() {
                     {n.message}
                   </Text>
                 </Box>
-              ))}
+                );
+              })}
             </Stack>
           )}
         </ScrollArea.Autosize>
