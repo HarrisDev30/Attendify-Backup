@@ -356,13 +356,13 @@ export default function StudentProfilePage() {
             {isStudent && isEnrolled && (
               <span className="profile-chip success">
                 <IconCheck size={11} />
-                Face ID Active
+                Biometrics Active
               </span>
             )}
             {isStudent && !isEnrolled && (
               <span className="profile-chip warning">
                 <IconAlertTriangle size={11} />
-                Face ID Required
+                Biometrics Required
               </span>
             )}
             {isMarshal && (

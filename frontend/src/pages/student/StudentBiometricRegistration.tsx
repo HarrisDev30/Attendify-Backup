@@ -159,9 +159,9 @@ export default function StudentBiometricRegistration() {
         }
       }
       notifications.show({
-        title: "Face ID Set Up",
+        title: "Biometrics Set Up",
         message: "Your biometric profile is active for event check-in.",
-        color: "green",
+        color: "teal",
         icon: <IconCheck size={16} />,
       });
       setStep("done");
@@ -184,8 +184,8 @@ export default function StudentBiometricRegistration() {
       setStep("intro");
       notifications.show({
         title: "Reset Complete",
-        message: "You can start Face ID setup again.",
-        color: "green",
+        message: "You can start biometric setup again.",
+        color: "teal",
         icon: <IconCheck size={16} />,
       });
     } catch (err) {
@@ -261,9 +261,9 @@ export default function StudentBiometricRegistration() {
               </svg>
             </div>
 
-            <h1 className="faceid-apple-title">How to Set Up Face ID</h1>
+            <h1 className="faceid-apple-title">Set Up Face Biometrics</h1>
             <p className="faceid-apple-desc">
-              First, position your face in the camera frame. Then slowly turn your head to complete all 6 angles.
+              Position your face inside the frame, then slowly turn your head to capture all 6 angles.
             </p>
 
             <div className="faceid-apple-privacy">
@@ -323,9 +323,9 @@ export default function StudentBiometricRegistration() {
               <IconCheck size={48} stroke={3} />
             </div>
 
-            <h1 className="faceid-apple-title">Face ID is Now Set Up</h1>
+            <h1 className="faceid-apple-title">Face Biometrics Ready</h1>
             <p className="faceid-apple-desc">
-              Your biometric profile is active. You can now use Face ID for contactless check-in across campus kiosks.
+              Your biometric profile is active. You can now use facial verification for contactless check-in across campus kiosks.
             </p>
           </>
         )}
@@ -363,7 +363,7 @@ export default function StudentBiometricRegistration() {
                     Saving Profile…
                   </span>
                 ) : (
-                  "Save & Activate Face ID"
+                  "Save & Activate Biometrics"
                 )}
               </button>
               <button

@@ -360,3 +360,72 @@
     gap: 8px;
   }
 }
+
+
+/* ─── Clean System Light Theme Override (matches AuthPages / Campus Theme) ─── */
+.faceid-apple-root {
+  background: linear-gradient(180deg, #f8fafc 0%, #eef2f7 100%) !important;
+  color: #0f172a !important;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif !important;
+}
+
+.faceid-apple-close-btn {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  color: #334155 !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.faceid-apple-institution-pill {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  color: #334155 !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+.faceid-apple-title {
+  color: #0f172a !important;
+}
+
+.faceid-apple-desc {
+  color: #475569 !important;
+}
+
+.faceid-apple-privacy {
+  color: #64748b !important;
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  padding: 6px 12px;
+  border-radius: 9999px;
+}
+
+.faceid-apple-glyph svg {
+  stroke: var(--brand-primary, #0070f3) !important;
+}
+
+.faceid-apple-bottom-bar {
+  background: rgba(255, 255, 255, 0.9) !important;
+  border-top: 1px solid #e2e8f0 !important;
+  backdrop-filter: blur(12px);
+}
+
+.faceid-apple-btn-primary {
+  background: var(--brand-primary, #0070f3) !important;
+  color: #ffffff !important;
+}
+
+.faceid-apple-btn-secondary {
+  background: #f1f5f9 !important;
+  color: #334155 !important;
+  border: 1px solid #cbd5e1 !important;
+}
+
+.faceid-apple-cell {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+}
+
+.faceid-apple-cell-label {
+  color: #0f172a !important;
+  background: rgba(255, 255, 255, 0.92) !important;
+}

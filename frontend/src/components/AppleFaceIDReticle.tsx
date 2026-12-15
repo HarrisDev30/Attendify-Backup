@@ -118,15 +118,15 @@ export const AppleFaceIDReticle: React.FC<Props> = ({
       const x2 = 180 + (RADIUS + length) * Math.cos(angleRad);
       const y2 = 180 + (RADIUS + length) * Math.sin(angleRad);
 
-      let stroke = "rgba(255, 255, 255, 0.2)"; // idle translucent white
+      let stroke = "rgba(15, 23, 42, 0.16)"; // idle subtle slate
       if (isCompleted) {
-        stroke = "#34c759"; // completed Apple green
+        stroke = "#0d9488"; // completed teal
       } else if (hasFace && proximity > 0.25) {
-        stroke = isGoodPose ? "#34c759" : "var(--brand-primary, #0071e3)";
+        stroke = isGoodPose ? "#0d9488" : "var(--brand-primary, #0070f3)";
       } else if (isTargetSector) {
-        stroke = "rgba(255, 255, 255, 0.55)"; // target sector hint
+        stroke = "rgba(0, 112, 243, 0.48)"; // target sector hint
       } else if (!hasFace) {
-        stroke = `rgba(255, 255, 255, ${0.15 + idleWave * 0.25})`;
+        stroke = `rgba(15, 23, 42, ${0.12 + idleWave * 0.18})`;
       }
 
       return { i, x1, y1, x2, y2, stroke, strokeWidth, isCompleted, proximity };
@@ -161,7 +161,7 @@ export const AppleFaceIDReticle: React.FC<Props> = ({
         cy="180"
         r={RADIUS}
         fill="none"
-        stroke={isGoodPose ? "rgba(52, 199, 89, 0.5)" : "rgba(255, 255, 255, 0.12)"}
+        stroke={isGoodPose ? "rgba(13, 148, 136, 0.45)" : "rgba(15, 23, 42, 0.1)"}
         strokeWidth="1.5"
         strokeDasharray={isGoodPose ? "none" : "4 4"}
       />
@@ -172,7 +172,7 @@ export const AppleFaceIDReticle: React.FC<Props> = ({
         cy="180"
         r={RADIUS - 8}
         fill="none"
-        stroke={isGoodPose ? "#34c759" : "rgba(255, 255, 255, 0.2)"}
+        stroke={isGoodPose ? "#0d9488" : "rgba(15, 23, 42, 0.14)"}
         strokeWidth={isGoodPose ? "2" : "1"}
       />
 

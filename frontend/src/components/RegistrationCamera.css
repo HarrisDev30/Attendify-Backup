@@ -344,3 +344,78 @@
     border-radius: 12px;
   }
 }
+
+
+/* ─── Clean System Light Theme Override (No harsh black/red) ─── */
+.faceid-root {
+  background: linear-gradient(180deg, #f8fafc 0%, #eef2f7 100%) !important;
+  color: #0f172a !important;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif !important;
+}
+
+.faceid-back-btn,
+.faceid-status-badge,
+.faceid-counter {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  color: #0f172a !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.faceid-instruction-pill {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  color: #0f172a !important;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+}
+
+.faceid-instruction-pill.ok {
+  background: #ecfdf5 !important;
+  border-color: #99f6e4 !important;
+  color: #0f766e !important;
+}
+
+.faceid-instruction-pill.warn {
+  background: #fffbeb !important;
+  border-color: #fde68a !important;
+  color: #92400e !important;
+}
+
+.faceid-instruction-pill.error {
+  background: #fff7ed !important;
+  border-color: #fed7aa !important;
+  color: #9a3412 !important;
+}
+
+.faceid-manual-btn {
+  margin-top: 10px;
+  padding: 7px 14px;
+  border-radius: 9999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.faceid-manual-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+.faceid-bottom-tray {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border-top: 1px solid #e2e8f0 !important;
+  color: #0f172a !important;
+}
+
+.faceid-tray-header {
+  color: #334155 !important;
+}
+
+.faceid-done-btn {
+  background: var(--brand-primary, #0070f3) !important;
+  color: #ffffff !important;
+}

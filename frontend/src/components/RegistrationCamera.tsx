@@ -85,6 +85,7 @@ export default function RegistrationCamera({ onCapture, onBack, onDone, phases }
   const landmarkerRef = useRef<any>(null);
   const uploadingRef = useRef(false);
   const goodFramesRef = useRef(0);
+  const phaseCooldownUntilRef = useRef(0);
 
   const activePhases = phases ?? PHASES;
 
@@ -156,6 +157,7 @@ export default function RegistrationCamera({ onCapture, onBack, onDone, phases }
     } finally {
       uploadingRef.current = false;
       goodFramesRef.current = 0;
+      phaseCooldownUntilRef.current = performance.now() + 650;
       setCurrentPhaseIdx((prev) => prev + 1);
     }
   }, [onCapture]);
@@ -191,18 +193,22 @@ export default function RegistrationCamera({ onCapture, onBack, onDone, phases }
         const est = estimateFaceOrientation(landmarker, video, timestamp);
         setOrientation(est);
 
-        const currentGuide = guidanceForOrientation(est, currentPhase?.key ?? "");
-        if (currentGuide.state === "ok") {
-          goodFramesRef.current += 1;
-          // After holding good pose for 15 frames (~250ms at 60fps), trigger capture
-          if (goodFramesRef.current >= 15 && !uploadingRef.current) {
-            const frame = grabFrame();
-            if (frame) {
-              triggerCapture(frame, currentPhase.key);
-            }
-          }
-        } else {
+        if (timestamp < phaseCooldownUntilRef.current) {
           goodFramesRef.current = 0;
+        } else {
+          const currentGuide = guidanceForOrientation(est, currentPhase?.key ?? "");
+          if (currentGuide.state === "ok") {
+            goodFramesRef.current += 1;
+            // Capture snappily after holding steady for 8 frames (~130-250ms)
+            if (goodFramesRef.current >= 8 && !uploadingRef.current) {
+              const frame = grabFrame();
+              if (frame) {
+                triggerCapture(frame, currentPhase.key);
+              }
+            }
+          } else {
+            goodFramesRef.current = 0;
+          }
         }
       }
 
@@ -268,12 +274,12 @@ export default function RegistrationCamera({ onCapture, onBack, onDone, phases }
     return (
       <div className="faceid-root" style={{ justifyContent: "center", alignItems: "center", padding: "2rem" }}>
         <div style={{ textAlign: "center", maxWidth: 380 }}>
-          <IconAlertCircle size={52} color="#ff453a" style={{ marginBottom: "1rem" }} />
-          <h2 style={{ fontSize: "1.4rem", fontWeight: 700, marginBottom: "0.5rem", color: "#ffffff" }}>
+          <IconAlertCircle size={52} color="#d97706" style={{ marginBottom: "1rem" }} />
+          <h2 style={{ fontSize: "1.4rem", fontWeight: 700, marginBottom: "0.5rem", color: "#0f172a" }}>
             Camera Access Required
           </h2>
-          <p style={{ color: "rgba(255, 255, 255, 0.6)", fontSize: "0.9rem", marginBottom: "1.5rem", lineHeight: 1.5 }}>
-            {cameraErrorMsg || "Please allow physical camera access in your browser settings to set up Face ID."}
+          <p style={{ color: "#475569", fontSize: "0.9rem", marginBottom: "1.5rem", lineHeight: 1.5 }}>
+            {cameraErrorMsg || "Please allow physical camera access in your browser settings to set up Face Biometrics."}
           </p>
           <button className="faceid-apple-btn-primary" onClick={startCamera} style={{ width: "100%" }}>
             <IconRefresh size={18} style={{ marginRight: 8 }} /> Try Again
@@ -336,6 +342,20 @@ export default function RegistrationCamera({ onCapture, onBack, onDone, phases }
           {guidance.icon === "check" && <IconCheck size={16} stroke={3} />}
           <span>{guidance.hint}</span>
         </div>
+
+        {cameraReady && !allDone && currentPhase && (
+          <button
+            type="button"
+            className="faceid-manual-btn"
+            onClick={() => {
+              if (uploadingRef.current) return;
+              const frame = grabFrame();
+              if (frame) triggerCapture(frame, currentPhase.key);
+            }}
+          >
+            Capture Manually
+          </button>
+        )}
       </div>
 
       {/* Interactive Bottom Tray of 6 Thumbnails & Completion Action */}
