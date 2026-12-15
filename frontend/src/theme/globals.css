@@ -581,3 +581,9 @@ html, body {
   background-color: var(--surface-2, #f1f5f9) !important;
   color: var(--text-primary, #0f172a) !important;
 }
+
+/* ─── Mantine Table Row Hover Fix (matches light/dark theme vars) ─── */
+.mantine-Table-tr[data-hover]:hover {
+  background-color: var(--surface-2, #f1f5f9) !important;
+  color: var(--text-primary, #0f172a) !important;
+}

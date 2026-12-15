@@ -785,18 +785,18 @@ export const OrgAdminDashboardView: React.FC = () => {
                       </Text>
                     </Table.Td>
                     <Table.Td>
-                      <Badge size="xs" variant="outline" color="gray">
+                      <Badge size="xs" variant="light" color="gray">
                         {s.department_code || currentOrg?.code || "DEPT"}
                       </Badge>
                     </Table.Td>
-                    <Table.Td style={{ fontSize: "0.8125rem" }}>
+                    <Table.Td style={{ fontSize: "0.8125rem", color: "var(--text-secondary)" }}>
                       {s.events_attended} / {s.events_available}
                     </Table.Td>
                     <Table.Td>
                       <Badge
                         size="xs"
-                        variant="filled"
-                        color={s.attendance_rate < 50 ? "red" : "orange"}
+                        variant="light"
+                        color={s.attendance_rate < 50 ? "orange" : "yellow"}
                       >
                         {s.attendance_rate}%
                       </Badge>
