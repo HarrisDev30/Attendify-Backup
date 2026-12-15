@@ -115,6 +115,7 @@ export default function App() {
         <Route path="/register" element={<StudentSignUpPage />} />
         <Route path="/privacy" element={<PrivacyPolicyPage />} />
         <Route path="/scanner/pair" element={<ScannerPairingPage />} />
+        <Route path="/kiosk" element={<Navigate to="/scanner/pair" replace />} />
 
         {/* Super Admin Command Center */}
         <Route element={<ProtectedRoute roles={["super_admin"]} />}>

@@ -229,7 +229,7 @@ export default function AdminScannerDevicesPage() {
             size="xs"
             variant="default"
             leftSection={<IconExternalLink size={14} />}
-            onClick={() => window.open("/kiosk", "_blank")}
+            onClick={() => window.open("/scanner/pair", "_blank")}
             className="scanner-btn-secondary"
           >
             Launch Scanner
