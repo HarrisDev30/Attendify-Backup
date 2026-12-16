@@ -173,6 +173,24 @@ def _inspect_mask_seam_and_skin(
     return skin_cr_std, seam_ratio
 
 
+def _normalize_exposure_for_cnn(frame: np.ndarray, roi_bbox: tuple[int, int, int, int]) -> np.ndarray:
+    """
+    Apply mild gamma normalization for extreme dim or bright lighting before CNN liveness
+    inference, keeping normal-lighting frames untouched.
+    """
+    x1, y1, x2, y2 = roi_bbox
+    roi = frame[y1:y2, x1:x2]
+    if roi.size == 0:
+        return frame
+    mean_luma = float(np.mean(cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)))
+    if 65.0 <= mean_luma <= 195.0:
+        return frame
+    target_luma = 128.0
+    gamma = float(np.clip(np.log(target_luma / 255.0) / np.log(max(mean_luma, 8.0) / 255.0), 0.65, 1.45))
+    lut = np.array([((i / 255.0) ** gamma) * 255.0 for i in range(256)], dtype=np.uint8)
+    return cv2.LUT(frame, lut)
+
+
 def analyze_cnn_and_3d_mask(
     frame: np.ndarray,
     roi_bbox: tuple[int, int, int, int],
@@ -185,7 +203,8 @@ def analyze_cnn_and_3d_mask(
     Combines pretrained MiniFASNetV2 ONNX CNN (2.7x padded crop), optional InsightFace liveness ONNX
     (when 5-point landmarks are provided), and subsurface skin / mask seam analysis.
     """
-    mfn_score = _run_minifasnet(frame, roi_bbox, config)
+    cnn_frame = _normalize_exposure_for_cnn(frame, roi_bbox)
+    mfn_score = _run_minifasnet(cnn_frame, roi_bbox, config)
 
     if_score: float | None = None
     if landmarks is not None:
@@ -194,7 +213,7 @@ def analyze_cnn_and_3d_mask(
             try:
                 pts = np.asarray(landmarks, dtype=np.float32)
                 if pts.shape == (5, 2) and np.all(np.isfinite(pts)):
-                    res = adapter.predict(frame, pts)
+                    res = adapter.predict(cnn_frame, pts)
                     if res.get("status") == "ok" and res.get("live_score") is not None:
                         if_score = float(res["live_score"])
             except Exception:

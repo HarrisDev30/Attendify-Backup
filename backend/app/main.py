@@ -1,5 +1,7 @@
 import asyncio
 from contextlib import asynccontextmanager
+import logging
+from pathlib import Path
 
 from app.api import (
     analytics,
@@ -22,9 +24,11 @@ from app.api import (
 )
 from app.config import settings
 from app.database import engine
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 
 @asynccontextmanager
@@ -113,7 +117,7 @@ async def _rebuild_faiss_index_periodically():
                 for inst in active_institutions:
                     await ensure_institution_index_loaded(session, inst.id, force=False)
         except Exception:
-            pass
+            logging.getLogger(__name__).exception("Periodic FAISS index refresh failed.")
 
 
 async def _auto_close_sessions_periodically():
@@ -128,7 +132,7 @@ async def _auto_close_sessions_periodically():
                 if closed:
                     print(f"Auto-closed {len(closed)} expired attendance sessions.")
         except Exception:
-            pass
+            logging.getLogger(__name__).exception("Periodic session auto-close failed.")
 
 
 app = FastAPI(
@@ -140,16 +144,19 @@ app = FastAPI(
 
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
+_dev_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+]
+_allowed_origins = list(dict.fromkeys([*settings.cors_origins, *_dev_origins]))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "http://localhost:8000",
-        "http://127.0.0.1:8000",
-    ],
+    allow_origins=_allowed_origins,
     allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
@@ -177,11 +184,29 @@ app.include_router(analytics.router)
 app.include_router(super_admin.router)
 
 
-@app.get("/")
-async def root():
-    return {"status": "ok", "app": "Attendify", "version": "2.0.0"}
-
-
 @app.get("/health")
 async def health_check():
     return {"status": "ok", "service": "attendify-api"}
+
+
+_FRONTEND_DIST = (Path(__file__).resolve().parent.parent.parent / "frontend" / "dist").resolve()
+_FRONTEND_INDEX = _FRONTEND_DIST / "index.html"
+
+if _FRONTEND_INDEX.is_file():
+    _assets_dir = _FRONTEND_DIST / "assets"
+    if _assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(_assets_dir)), name="frontend-assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def serve_spa(full_path: str):
+        if full_path.startswith("api/") or full_path == "api":
+            raise HTTPException(status_code=404, detail="Not Found")
+        if full_path:
+            candidate = (_FRONTEND_DIST / full_path).resolve()
+            if candidate.is_relative_to(_FRONTEND_DIST) and candidate.is_file():
+                return FileResponse(candidate)
+        return FileResponse(_FRONTEND_INDEX)
+else:
+    @app.get("/")
+    async def root():
+        return {"status": "ok", "app": "Attendify", "version": "2.0.0"}

@@ -1,3 +1,4 @@
+import asyncio
 import json
 import time
 import uuid
@@ -335,7 +336,8 @@ async def process_frame(
                 matched_track["bbox"] = bbox
                 matched_track["last_seen"] = now
 
-            live_res = verify_liveness(
+            live_res = await asyncio.to_thread(
+                verify_liveness,
                 raw_img,
                 bbox,
                 list(matched_track["history"]),

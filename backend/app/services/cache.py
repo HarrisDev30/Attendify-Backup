@@ -17,19 +17,23 @@ _memory_cache: dict[str, tuple[float, Any]] = {}
 _memory_lock = asyncio.Lock()
 
 _redis_client: Any = None
-_redis_init_attempted = False
+_redis_retry_after: float = 0.0
+_REDIS_RETRY_COOLDOWN_SECONDS = 60.0
 
 
 async def _get_redis() -> Any | None:
     """Lazily initialize an async Redis client if settings.redis_url is configured."""
-    global _redis_client, _redis_init_attempted
+    global _redis_client, _redis_retry_after
 
     if not settings.redis_url:
         return None
-    if _redis_init_attempted:
+    if _redis_client is not None:
         return _redis_client
 
-    _redis_init_attempted = True
+    now = time.monotonic()
+    if now < _redis_retry_after:
+        return None
+
     try:
         import redis.asyncio as aioredis
 
@@ -42,8 +46,10 @@ async def _get_redis() -> Any | None:
         )
         await client.ping()
         _redis_client = client
+        _redis_retry_after = 0.0
         logger.info("Redis cache connected.")
     except Exception as exc:
+        _redis_retry_after = now + _REDIS_RETRY_COOLDOWN_SECONDS
         logger.warning("Redis unavailable (%s); falling back to in-memory TTL cache.", exc)
         _redis_client = None
     return _redis_client
@@ -136,7 +142,7 @@ async def cache_delete_prefix(prefix: str) -> None:
 
 async def close_cache() -> None:
     """Close Redis connection (if active) and clear in-memory cache on shutdown."""
-    global _redis_client, _redis_init_attempted
+    global _redis_client, _redis_retry_after
 
     if _redis_client is not None:
         try:
@@ -144,7 +150,7 @@ async def close_cache() -> None:
         except Exception:
             pass
         _redis_client = None
-    _redis_init_attempted = False
+    _redis_retry_after = 0.0
 
     async with _memory_lock:
         _memory_cache.clear()

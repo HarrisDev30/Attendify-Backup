@@ -39,7 +39,7 @@ async def get_optional_user(
         return None
 
     token_tv = payload.get("tv")
-    if token_tv is not None and token_tv != getattr(db_user, "token_version", 1):
+    if token_tv is None or token_tv != getattr(db_user, "token_version", 1):
         return None
 
     return db_user

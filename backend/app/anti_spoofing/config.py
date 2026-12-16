@@ -49,13 +49,13 @@ VIRTUAL_CAMERA_KEYWORDS: tuple[str, ...] = (
 class AntiSpoofingConfig:
     """Thresholds and settings for the multi-layered Presentation Attack Detection pipeline."""
 
-    # Quality & Fail-Closed Gates
+    # Quality & Fail-Closed Gates (widened for varied morning/noon/night lighting)
     min_face_width: int = 48
     min_face_height: int = 48
-    min_laplacian_var: float = 28.0
-    min_brightness: float = 28.0
-    max_brightness: float = 232.0
-    min_contrast_std: float = 16.0
+    min_laplacian_var: float = 20.0
+    min_brightness: float = 18.0
+    max_brightness: float = 244.0
+    min_contrast_std: float = 12.0
     max_flat_patch_ratio: float = 0.40
 
     # Defense 1: Print & Paper Attacks (LBP, 2D FFT, Specular Glare)

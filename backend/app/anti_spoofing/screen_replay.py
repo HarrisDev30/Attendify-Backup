@@ -85,6 +85,21 @@ def analyze_screen_replay(
     mean_rg = 0.5 * float(np.mean(r_f) + np.mean(g_f))
     blue_cast_ratio = float(mean_b / (mean_rg + 1e-6))
 
+    # Compare against surrounding frame background so cool room LEDs / evening light
+    # don't false-trigger when both face and background share the same ambient tint.
+    fh, fw = frame.shape[:2]
+    bg_mask = np.ones((fh, fw), dtype=bool)
+    bg_mask[y1:y2, x1:x2] = False
+    bg_pixels = int(np.count_nonzero(bg_mask))
+    if bg_pixels >= max(256, int(0.15 * fh * fw)):
+        bg_bgr = frame[bg_mask].astype(np.float32)
+        bg_mean_b = float(np.mean(bg_bgr[:, 0]))
+        bg_mean_rg = 0.5 * float(np.mean(bg_bgr[:, 2]) + np.mean(bg_bgr[:, 1]))
+        bg_blue_cast = float(bg_mean_b / (bg_mean_rg + 1e-6))
+        localized_blue_delta = blue_cast_ratio - bg_blue_cast
+    else:
+        localized_blue_delta = blue_cast_ratio - 1.0
+
     hsv = cv2.cvtColor(cv2.resize(roi, (112, 112), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2HSV)
     # Screen glare tends to blow out large bright areas with cool blue/cyan tint or white clipping
     screen_glare_mask = (hsv[:, :, 2] >= 242).astype(np.uint8)
@@ -97,7 +112,14 @@ def analyze_screen_replay(
         reasons.append(f"moire luminance grid detected (z={moire_luma_z:.2f})")
     if moire_chroma_z > config.max_moire_chroma_peak_z:
         reasons.append(f"LCD/OLED chromatic subpixel pattern detected (z={moire_chroma_z:.2f})")
-    if blue_cast_ratio > config.max_blue_cast_ratio:
+
+    has_corroborating_screen_cue = (
+        localized_blue_delta > 0.12
+        or moire_luma_z > config.max_moire_luma_peak_z * 0.85
+        or moire_chroma_z > config.max_moire_chroma_peak_z * 0.85
+        or screen_glare_ratio > config.max_screen_glare_ratio * 0.75
+    )
+    if blue_cast_ratio > config.max_blue_cast_ratio and has_corroborating_screen_cue:
         reasons.append(f"digital backlight blue color cast (ratio={blue_cast_ratio:.2f})")
     if screen_glare_ratio > config.max_screen_glare_ratio:
         reasons.append(f"screen specular washout detected (ratio={screen_glare_ratio:.2f})")
@@ -106,7 +128,11 @@ def analyze_screen_replay(
         float(np.clip((moire_luma_z - config.max_moire_luma_peak_z) / 3.0, 0.0, 1.0)),
         float(np.clip((moire_chroma_z - config.max_moire_chroma_peak_z) / 2.5, 0.0, 1.0)),
     )
-    cast_pen = float(np.clip((blue_cast_ratio - config.max_blue_cast_ratio) / 0.25, 0.0, 1.0))
+    cast_pen = (
+        float(np.clip((blue_cast_ratio - config.max_blue_cast_ratio) / 0.25, 0.0, 1.0))
+        if has_corroborating_screen_cue
+        else 0.0
+    )
     glare_pen = float(np.clip((screen_glare_ratio - config.max_screen_glare_ratio) / 0.2, 0.0, 1.0))
 
     score = float(np.clip(1.0 - max(moire_pen, cast_pen, glare_pen), 0.0, 1.0))

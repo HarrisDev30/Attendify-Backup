@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import { LoadingOverlay } from "@mantine/core";
 import { useAuthStore } from "./store/authStore";
@@ -10,56 +10,60 @@ import MarshalLayout from "./components/layout/MarshalLayout";
 import StudentLayout from "./components/layout/StudentLayout";
 import ScannerLayout from "./components/scanner/ScannerLayout";
 import MaintenanceBanner from "./components/shared/MaintenanceBanner";
-// Public / Auth Pages
+// Public / Auth Pages (keep primary entry pages eager)
 import LandingPage from "./pages/public/LandingPage";
 import CampusPortalPage from "./pages/public/CampusPortalPage";
 import LoginPage from "./pages/public/LoginPage";
-import CompleteProfilePage from "./pages/public/CompleteProfilePage";
-import ResetPasswordPage from "./pages/public/ResetPasswordPage";
-import StudentSignUpPage from "./pages/public/StudentSignUpPage";
-import PrivacyPolicyPage from "./pages/public/PrivacyPolicyPage";
-import DataRemovalRequestPage from "./pages/public/DataRemovalRequestPage";
+const CompleteProfilePage = lazy(() => import("./pages/public/CompleteProfilePage"));
+const ResetPasswordPage = lazy(() => import("./pages/public/ResetPasswordPage"));
+const StudentSignUpPage = lazy(() => import("./pages/public/StudentSignUpPage"));
+const PrivacyPolicyPage = lazy(() => import("./pages/public/PrivacyPolicyPage"));
+const DataRemovalRequestPage = lazy(() => import("./pages/public/DataRemovalRequestPage"));
 
 // Student Pages
-import StudentProfilePage from "./pages/student/StudentProfilePage";
-import StudentDashboardPage from "./pages/student/StudentDashboardPage";
-import StudentBiometricRegistration from "./pages/student/StudentBiometricRegistration";
-import AttendanceHistoryPage from "./pages/student/AttendanceHistoryPage";
-import UpcomingEventsPage from "./pages/student/UpcomingEventsPage";
-import EventAttendanceDetailPage from "./pages/student/EventAttendanceDetailPage";
+const StudentProfilePage = lazy(() => import("./pages/student/StudentProfilePage"));
+const StudentDashboardPage = lazy(() => import("./pages/student/StudentDashboardPage"));
+const StudentBiometricRegistration = lazy(() => import("./pages/student/StudentBiometricRegistration"));
+const AttendanceHistoryPage = lazy(() => import("./pages/student/AttendanceHistoryPage"));
+const UpcomingEventsPage = lazy(() => import("./pages/student/UpcomingEventsPage"));
+const EventAttendanceDetailPage = lazy(() => import("./pages/student/EventAttendanceDetailPage"));
 
 // Marshal Pages
-import MarshalDashboardPage from "./pages/marshal/MarshalDashboardPage";
-import MarshalEventsPage from "./pages/marshal/MarshalEventsPage";
-import MarshalEventDetailPage from "./pages/marshal/MarshalEventDetailPage";
+const MarshalDashboardPage = lazy(() => import("./pages/marshal/MarshalDashboardPage"));
+const MarshalEventsPage = lazy(() => import("./pages/marshal/MarshalEventsPage"));
+const MarshalEventDetailPage = lazy(() => import("./pages/marshal/MarshalEventDetailPage"));
 
 // Admin Pages
-import AdminDashboardPage from "./pages/admin/AdminDashboardPage";
-import AdminEventsPage from "./pages/admin/AdminEventsPage";
-import AdminEventSessionsPage from "./pages/admin/AdminEventSessionsPage";
-import AdminAttendeesPage from "./pages/admin/AdminAttendeesPage";
-import AdminSessionAttendancePage from "./pages/admin/AdminSessionAttendancePage";
-import AdminEnrollmentPage from "./pages/admin/AdminEnrollmentPage";
-import AdminScannerDevicesPage from "./pages/admin/AdminScannerDevicesPage";
-import { OrganizationsPage } from "./pages/admin/OrganizationsPage";
-import { OrgMembersPage } from "./pages/admin/OrgMembersPage";
-import AdminStaffDirectoryPage from "./pages/admin/AdminStaffDirectoryPage";
-import InstitutionSettingsPage from "./pages/admin/InstitutionSettingsPage";
+const AdminDashboardPage = lazy(() => import("./pages/admin/AdminDashboardPage"));
+const AdminEventsPage = lazy(() => import("./pages/admin/AdminEventsPage"));
+const AdminEventSessionsPage = lazy(() => import("./pages/admin/AdminEventSessionsPage"));
+const AdminAttendeesPage = lazy(() => import("./pages/admin/AdminAttendeesPage"));
+const AdminSessionAttendancePage = lazy(() => import("./pages/admin/AdminSessionAttendancePage"));
+const AdminEnrollmentPage = lazy(() => import("./pages/admin/AdminEnrollmentPage"));
+const AdminScannerDevicesPage = lazy(() => import("./pages/admin/AdminScannerDevicesPage"));
+const OrganizationsPage = lazy(() =>
+  import("./pages/admin/OrganizationsPage").then((m) => ({ default: m.OrganizationsPage })),
+);
+const OrgMembersPage = lazy(() =>
+  import("./pages/admin/OrgMembersPage").then((m) => ({ default: m.OrgMembersPage })),
+);
+const AdminStaffDirectoryPage = lazy(() => import("./pages/admin/AdminStaffDirectoryPage"));
+const InstitutionSettingsPage = lazy(() => import("./pages/admin/InstitutionSettingsPage"));
 
 // Super Admin Pages
-import SuperAdminDashboardPage from "./pages/super-admin/SuperAdminDashboardPage";
-import SuperAdminInstitutionsPage from "./pages/super-admin/SuperAdminInstitutionsPage";
-import SuperAdminDevicesPage from "./pages/super-admin/SuperAdminDevicesPage";
-import SuperAdminBroadcastsPage from "./pages/super-admin/SuperAdminBroadcastsPage";
-import SuperAdminSystemPage from "./pages/super-admin/SuperAdminSystemPage";
+const SuperAdminDashboardPage = lazy(() => import("./pages/super-admin/SuperAdminDashboardPage"));
+const SuperAdminInstitutionsPage = lazy(() => import("./pages/super-admin/SuperAdminInstitutionsPage"));
+const SuperAdminDevicesPage = lazy(() => import("./pages/super-admin/SuperAdminDevicesPage"));
+const SuperAdminBroadcastsPage = lazy(() => import("./pages/super-admin/SuperAdminBroadcastsPage"));
+const SuperAdminSystemPage = lazy(() => import("./pages/super-admin/SuperAdminSystemPage"));
 
 // Scanner Pages
-import ScannerDisplay from "./pages/scanner/ScannerDisplay";
-import MobileScannerMode from "./pages/scanner/MobileScannerMode";
-import DetectionZoneConfig from "./pages/scanner/DetectionZoneConfig";
-import ScannerMultiFace from "./pages/scanner/ScannerMultiFace";
-import QRCodeCheckInPage from "./pages/scanner/QRCodeCheckInPage";
-import ScannerPairingPage from "./pages/scanner/ScannerPairingPage";
+const ScannerDisplay = lazy(() => import("./pages/scanner/ScannerDisplay"));
+const MobileScannerMode = lazy(() => import("./pages/scanner/MobileScannerMode"));
+const DetectionZoneConfig = lazy(() => import("./pages/scanner/DetectionZoneConfig"));
+const ScannerMultiFace = lazy(() => import("./pages/scanner/ScannerMultiFace"));
+const QRCodeCheckInPage = lazy(() => import("./pages/scanner/QRCodeCheckInPage"));
+const ScannerPairingPage = lazy(() => import("./pages/scanner/ScannerPairingPage"));
 import { roleHome } from "./utils/routes";
 import { getTenantSlugFromHostname, isReservedSlug } from "./utils/tenant";
 
@@ -107,6 +111,7 @@ export default function App() {
   return (
     <InstitutionThemeProvider>
       <MaintenanceBanner />
+      <Suspense fallback={<LoadingOverlay visible />}>
       <Routes>
         <Route path="/" element={<RootHandler />} />
         <Route path="/login" element={<LoginPage />} />
@@ -198,6 +203,7 @@ export default function App() {
         {/* Catch-all */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </InstitutionThemeProvider>
   );
 }

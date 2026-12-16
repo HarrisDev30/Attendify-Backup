@@ -17,6 +17,7 @@ from app.middleware.auth import (
 from app.models.attendee import Attendee, AttendeeType
 from app.models.consent import Consent
 from app.models.data_removal_request import DataRemovalRequest
+from app.models.embedding import Embedding
 from app.models.organization import Organization
 from app.models.organization_staff import OrganizationStaff
 from app.models.user import User, UserRole
@@ -38,7 +39,7 @@ from app.schemas.registration import (
     RegistrationResetResult,
     RegistrationStatusResponse,
 )
-from app.services import attendee_service, face_recognition, registration_service
+from app.services import attendee_service, audit_service, face_recognition, registration_service
 from app.services.faiss_index import force_rebuild
 from fastapi import (
     APIRouter,
@@ -51,7 +52,7 @@ from fastapi import (
     status,
 )
 from fastapi.responses import FileResponse
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/attendees", tags=["attendees"])
@@ -227,6 +228,7 @@ async def update_my_consent(
 @router.post("/me/data-removal", response_model=DataRemovalRequestResponse)
 async def request_data_removal(
     body: DataRemovalRequestBody,
+    background_tasks: BackgroundTasks,
     session: AsyncSession = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ):
@@ -234,14 +236,29 @@ async def request_data_removal(
     if attendee is None:
         raise HTTPException(status_code=404, detail="Attendee profile not found")
 
+    await session.execute(delete(Embedding).where(Embedding.attendee_id == attendee.id))
+    attendee.consent_given = False
+    attendee.consent_given_at = None
+
     req = DataRemovalRequest(
-        user_id=current_user.id,
         attendee_id=attendee.id,
         reason=body.reason,
+        status="completed",
+        completed_date=datetime.now(UTC),
     )
     session.add(req)
     await session.commit()
     await session.refresh(req)
+
+    await audit_service.log_action(
+        action="BIOMETRIC_DATA_REMOVED",
+        resource_type="attendee",
+        resource_id=str(attendee.id),
+        user_id=current_user.id,
+        institution_id=attendee.institution_id,
+        details={"request_id": str(req.id), "reason": body.reason},
+    )
+    background_tasks.add_task(force_rebuild, attendee.institution_id)
     return DataRemovalRequestResponse(success=True, request_id=str(req.id))
 
 
